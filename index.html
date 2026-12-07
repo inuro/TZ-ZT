@@ -776,10 +776,21 @@
           var fT = colorFactor(dayFactor(halfTop)), fB = colorFactor(dayFactor(halfBottom));
           var fM = (fT + fB) / 2;
           var tfT = textFactor(fT), tfB = textFactor(fB);
-          halfTop.el.style.color = rgbCss(mixc(SKY_NIGHT.top, SKY_DAY.top, tfT));
-          halfBottom.el.style.color = rgbCss(mixc(SKY_NIGHT.bottom, SKY_DAY.bottom, tfB));
-          applyHalo(halfTop, HALO_TOP, fT);
-          applyHalo(halfBottom, HALO_BOTTOM, fB);
+          /* 選択帯を開いている段は色を固定する：候補を送るたびに
+             候補ゾーンの昼夜で段全体（背景・文字色・ハロー・帯の
+             背景・帯のサブ文字色。帯の枠線と都市名は currentColor
+             経由で文字色に連動する）が明暗反転すると非常に見づらい
+             ため、開いた時点の色一式をそのまま保持し、選択中は
+             その段について再計算しない。帯のラベルとオフセットの
+             テキスト内容は従来どおり候補に追随する（renderBand）。
+             共有要素（センターライン・現在地ボタン・トースト）は
+             従来どおり両段の係数から決める */
+          var frozenT = !!(sel && sel.half === halfTop);
+          var frozenB = !!(sel && sel.half === halfBottom);
+          if (!frozenT) halfTop.el.style.color = rgbCss(mixc(SKY_NIGHT.top, SKY_DAY.top, tfT));
+          if (!frozenB) halfBottom.el.style.color = rgbCss(mixc(SKY_NIGHT.bottom, SKY_DAY.bottom, tfB));
+          if (!frozenT) applyHalo(halfTop, HALO_TOP, fT);
+          if (!frozenB) applyHalo(halfBottom, HALO_BOTTOM, fB);
           var line = mixc(SKY_NIGHT.line, SKY_DAY.line, fM);
           var bgT = bgAt(fT), bgB = bgAt(fB);
           /* 円の塗りは上下どちらかの地の色そのものにする。平均の
@@ -799,8 +810,8 @@
           }
           var btnFill = contrastRatio(arrowEff(bgT), bgT) >= contrastRatio(arrowEff(bgB), bgB)
             ? bgT : bgB;
-          stage.style.setProperty('--bg-top', rgbCss(bgT));
-          stage.style.setProperty('--bg-bottom', rgbCss(bgB));
+          if (!frozenT) stage.style.setProperty('--bg-top', rgbCss(bgT));
+          if (!frozenB) stage.style.setProperty('--bg-bottom', rgbCss(bgB));
           stage.style.setProperty('--bg-mid', rgbCss(btnFill));
           stage.style.setProperty('--btn-ink', rgbaCss(line, 0.6));
           stage.style.setProperty('--btn-ring', rgbaCss(line, 0.6));
@@ -809,10 +820,10 @@
           /* 帯の背景とサブ文字の色は段ごとに、その段自身の係数で
              決める。帯は各段の要素内にあるため、段の要素に変数を
              入れればその段の帯だけに効く */
-          halfTop.el.style.setProperty('--band-bg', rgbCss(mixc([38, 38, 30], [234, 231, 219], fT)));
-          halfBottom.el.style.setProperty('--band-bg', rgbCss(mixc([38, 38, 30], [234, 231, 219], fB)));
-          halfTop.el.style.setProperty('--band-sub-ink', rgbCss(mixc(SKY_NIGHT.line, SKY_DAY.line, fT)));
-          halfBottom.el.style.setProperty('--band-sub-ink', rgbCss(mixc(SKY_NIGHT.line, SKY_DAY.line, fB)));
+          if (!frozenT) halfTop.el.style.setProperty('--band-bg', rgbCss(mixc([38, 38, 30], [234, 231, 219], fT)));
+          if (!frozenB) halfBottom.el.style.setProperty('--band-bg', rgbCss(mixc([38, 38, 30], [234, 231, 219], fB)));
+          if (!frozenT) halfTop.el.style.setProperty('--band-sub-ink', rgbCss(mixc(SKY_NIGHT.line, SKY_DAY.line, fT)));
+          if (!frozenB) halfBottom.el.style.setProperty('--band-sub-ink', rgbCss(mixc(SKY_NIGHT.line, SKY_DAY.line, fB)));
           stage.style.setProperty('--toast-bg', rgbaCss(mixc([0, 0, 0], [35, 33, 28], fM), 0.82));
           stage.style.setProperty('--toast-ink', rgbCss(mixc(SKY_NIGHT.line, SKY_DAY.bg, fM)));
         }
@@ -1062,6 +1073,8 @@
           sel.half.band.hidden = true;
           sel = null;
           selClosedAt = performance.now();
+          /* 閉じたら色の固定を解き、確定したゾーンの色へ戻す */
+          applySky();
         }
 
         /* ---- 帯の慣性（本体ドラッグと同じ方式） ----
