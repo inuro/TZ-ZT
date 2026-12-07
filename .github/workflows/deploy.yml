@@ -23,7 +23,7 @@ jobs:
       - name: Assemble site files
         run: |
           mkdir dist
-          cp index.html manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png favicon-32.png dist/
+          cp index.html llms.txt manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png favicon-32.png dist/
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
