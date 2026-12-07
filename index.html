@@ -18,6 +18,15 @@
     <style>
       * { box-sizing: border-box; }
       html, body { height: 100%; }
+      /* ホーム画面アプリ（standalone）では WebKit がビューポートを
+         「画面高 − セーフエリア上部」に縮小するため、文書の高さを
+         物理画面まで広げてステージの中央を画面の中央に一致させる */
+      @media (display-mode: standalone) {
+        html, body {
+          height: 100vh;
+          height: min(100lvh, calc(100% + env(safe-area-inset-top)));
+        }
+      }
       body {
         margin: 0;
         overflow: hidden;
