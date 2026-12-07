@@ -62,15 +62,26 @@
         --bg-top: #171712;
         --bg-bottom: #171712;
         --bg-mid: #171712;
+        /* 線色は段ごとに、その段自身の昼夜係数から決める（上下平均は
+           使わない：片方が昼・片方が夜のとき平均は中間グレーになり、
+           暗い地に対しても明るい地に対してもコントラストが不足する）。
+           --line-top／--line-bottom は各段側の線の rgba（不透明度は
+           JS の LINE_ALPHA）、*-base は不透明度なしの同色で、現在地
+           ボタンの輪のグラデーションと「i」ボタンの塗りに使う。
+           --line／--line-60 は代表値（下段側）で、帯のサブ表示の
+           フォールバックとボタンのフォーカス枠に使う */
         --line: #f2efe6;
-        --line-60: rgba(242,239,230,.6);
+        --line-60: rgba(242,239,230,.75);
+        --line-top: rgba(242,239,230,.75);
+        --line-bottom: rgba(242,239,230,.75);
+        --line-top-base: #f2efe6;
+        --line-bottom-base: #f2efe6;
+        --line-alpha: .75;
         /* 現在地ボタンの色。塗り（--bg-mid）は上下どちらかの地の色
            そのもの（平均のような第三の色は使わない）で、JS が矢印との
-           コントラストが大きい方の地を選んで入れる。矢印と枠は
-           センターラインと同一の色・不透明度（--line-60 と同じ rgba 値）を
-           JS が入れ、矢印・枠・横線の実効色が揃うようにする */
-        --btn-ink: rgba(242,239,230,.6);
-        --btn-ring: rgba(242,239,230,.6);
+           コントラストが大きい方の地を選んで入れる。矢印は、塗りに
+           選んだ地の側の線色と同一の rgba 値を JS が入れる */
+        --btn-ink: rgba(242,239,230,.75);
         --band-bg: #26261e;
         --toast-bg: rgba(0,0,0,.78);
         --toast-ink: #f2efe6;
@@ -200,10 +211,14 @@
           0 0 calc(var(--hs) * 0.21em) var(--h3);
       }
 
+      /* センターライン：線は上下段の境界に跨るため、上半分は上段側の
+         線色、下半分は下段側の線色で描く（境界で色が切り替わる
+         ハードストップのグラデーション）。各半分は、自段の地の上で
+         3:1 以上のコントラストになるよう JS が色を決める */
       .hairline {
         flex: 0 0 auto;
         height: 3px;
-        background: var(--line-60);
+        background: linear-gradient(to bottom, var(--line-top) 50%, var(--line-bottom) 50%);
         position: relative;
         z-index: 1;
       }
@@ -221,7 +236,7 @@
         width: clamp(40px, min(9.6cqw, 9.6cqh), 64px);
         height: clamp(40px, min(9.6cqw, 9.6cqh), 64px);
         border-radius: 50%;
-        border: 3px solid var(--btn-ring);
+        border: none;
         background: var(--bg-mid);
         color: var(--btn-ink);
         display: grid;
@@ -232,7 +247,13 @@
         z-index: 5;
       }
       .now-btn:focus-visible { box-shadow: 0 0 0 2px var(--line-60); }
-      .now-btn svg { width: 44%; height: 44%; display: block; }
+      /* 輪は SVG の円で描く：センターラインと同じく上下で色が切り替わる
+         グラデーションのストローク（上半分＝上段側の線色、下半分＝
+         下段側の線色、不透明度は線と共通の --line-alpha） */
+      .now-btn svg { width: 100%; height: 100%; display: block; }
+      .now-btn .ring-stop-top { stop-color: var(--line-top-base); }
+      .now-btn .ring-stop-bottom { stop-color: var(--line-bottom-base); }
+      .now-btn .ring-circle { stroke-opacity: var(--line-alpha); }
       .now-btn:active { filter: brightness(1.18); }
 
       /* タイムゾーン選択の帯：その段に被さる横帯 */
@@ -297,25 +318,27 @@
       .toast[hidden] { display: none; }
 
       /* 「i」ボタン：センターラインの右端に乗り、右端からは少し
-         内側に開ける。現在地ボタンと全く同じ配色（塗り --bg-mid、
-         輪と文字はセンターラインと同じ rgba の --btn-ring／
-         --btn-ink）で昼・夜どちらでも見える。大きさは現在地ボタン
-         の約8割。縦位置は現在地ボタンと全く同じ式でセンターライン
-         に合わせる。段の要素の子ではないので、押下が両段の
-         ドラッグ／ダブルタップ／長押しに伝わらない */
+         内側に開ける。大きさは現在地ボタンの約7割。配色は現在地
+         ボタンの逆：円の中はセンターラインと全く同じ色（各段側の
+         線色そのもの、不透明）で塗りつぶし、「i」の字は抜き色
+         （現在地ボタンの塗りと同じ地色 --bg-mid）でボールドに
+         描く。輪の別色は付けない。縦位置は現在地ボタンと全く
+         同じ式でセンターラインに合わせる。段の要素の子ではない
+         ので、押下が両段のドラッグ／ダブルタップ／長押しに
+         伝わらない */
       .info-btn {
         position: absolute;
         right: calc(min(2.5cqw, 2.5cqh) + env(safe-area-inset-right, 0px));
         top: calc(50% + (env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 2);
         transform: translateY(-50%);
-        width: clamp(32px, min(7.7cqw, 7.7cqh), 51px);
-        height: clamp(32px, min(7.7cqw, 7.7cqh), 51px);
+        width: clamp(28px, min(6.7cqw, 6.7cqh), 45px);
+        height: clamp(28px, min(6.7cqw, 6.7cqh), 45px);
         border-radius: 50%;
-        border: 3px solid var(--btn-ring);
-        background: var(--bg-mid);
-        color: var(--btn-ink);
-        font-size: clamp(12px, min(3.4cqw, 3.4cqh), 18px);
-        font-weight: 700;
+        border: none;
+        background: linear-gradient(to bottom, var(--line-top-base) 50%, var(--line-bottom-base) 50%);
+        color: var(--bg-mid);
+        font-size: clamp(13px, min(3.8cqw, 3.8cqh), 22px);
+        font-weight: 800;
         line-height: 1;
         display: grid;
         place-items: center;
@@ -391,8 +414,19 @@
       <div class="hairline" aria-hidden="true"></div>
 
       <button class="now-btn" id="nowBtn" type="button" aria-label="現在地の現在時刻に戻す">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d="M22 2 11 13 2 9.2 22 2Z M22 2 15.2 22 11 13 22 2Z"/>
+        <svg viewBox="0 0 48 48" aria-hidden="true">
+          <defs>
+            <linearGradient id="ringGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="48">
+              <stop offset="0" class="ring-stop-top"/>
+              <stop offset=".5" class="ring-stop-top"/>
+              <stop offset=".5" class="ring-stop-bottom"/>
+              <stop offset="1" class="ring-stop-bottom"/>
+            </linearGradient>
+          </defs>
+          <circle class="ring-circle" cx="24" cy="24" r="22.5" fill="none" stroke="url(#ringGrad)" stroke-width="2.8"/>
+          <g transform="translate(15.2 15.2) scale(0.88)" fill="currentColor">
+            <path d="M22 2 11 13 2 9.2 22 2Z M22 2 15.2 22 11 13 22 2Z"/>
+          </g>
         </svg>
       </button>
 
@@ -752,6 +786,19 @@
            区間自体を狭める。端点（0 と 1）では従来と完全に同じ色になる */
         function textFactor(f) { return smooth01((f - 0.28) / 0.44); }
 
+        /* 線色のカーブは背景より速くする（文字色と同じ考え方）：
+           圧縮後の係数 0.30〜0.70 の範囲で夜色→昼色への移行を
+           完了させる。この範囲は colorFactor の跳び（0.30→0.70）の
+           内側にあるため、実際に表示される線色は夜の端点色か
+           昼の端点色のどちらかになり、背景と明るさが揃う中間の
+           グレーにはならない */
+        function lineFactor(f) { return smooth01((f - 0.30) / 0.40); }
+        /* 線・輪・矢印の不透明度。0.6（旧値）では遷移の端で自段の
+           地に対するコントラストが 3:1 を割るため 0.75 に上げる。
+           昼夜係数を 0.05 刻みで全組み合わせ走査したときの最小
+           コントラストは約 4.5（細かい刻みでも約 4.3） */
+        var LINE_ALPHA = 0.75;
+
         /* ハロー（ぼかし）：遷移区間でのみ効かせ、強さはコントラストが
            最も低くなる遷移の中央（昼係数 0.5）で最大、夜・昼の両端では
            0 になる。ハローの色は文字と反対のトーン：文字が明るい側に
@@ -779,12 +826,13 @@
           h.el.style.setProperty('--h3', rgbaCss(c, 0.16 * s));
         }
 
-        /* 各段は独立に、共有要素（センターライン・トースト）は
-           両段の昼係数の平均に追随させる。帯の背景と .band-sub の色は
-           平均でなく、その帯が属する段自身の係数で決める（平均だと
-           反対段の地色と喧嘩し、オフセット表示が読めなくなる）。
-           現在地ボタンの塗りだけは平均を使わず、上下どちらかの
-           地の色そのものにする */
+        /* 各段は独立に色を決める。トーストだけは両段の昼係数の平均に
+           追随させ、センターライン・現在地ボタン・「i」ボタンの線色は
+           平均を使わず段ごとの色を使う（理由は下の線色のコメント）。
+           帯の背景と .band-sub の色も平均でなく、その帯が属する段自身の
+           係数で決める（平均だと反対段の地色と喧嘩し、オフセット表示が
+           読めなくなる）。現在地ボタンの塗りは上下どちらかの地の色
+           そのものにする */
         function applySky() {
           var fT = colorFactor(dayFactor(halfTop)), fB = colorFactor(dayFactor(halfBottom));
           var fM = (fT + fB) / 2;
@@ -804,32 +852,57 @@
           if (!frozenB) halfBottom.el.style.color = rgbCss(mixc(SKY_NIGHT.bottom, SKY_DAY.bottom, tfB));
           if (!frozenT) applyHalo(halfTop, HALO_TOP, fT);
           if (!frozenB) applyHalo(halfBottom, HALO_BOTTOM, fB);
-          var line = mixc(SKY_NIGHT.line, SKY_DAY.line, fM);
           var bgT = bgAt(fT), bgB = bgAt(fB);
-          /* 円の塗りは上下どちらかの地の色そのものにする。平均の
-             ような第三の色は作らない。矢印はセンターラインと全く
-             同じ rgba(line, 0.6) で描くため、塗りの上での実効色は
-             0.6*line + 0.4*塗り になり、その地の上を通るラインの
-             実効色と一致する。その実効色と塗りのコントラスト比が
-             大きい方の地を塗りに選び、同等なら上段の地にする。
-             枠も矢印と同じ rgba(line, 0.6) で、円・矢印・横線が
-             同じ色で揃う */
-          function arrowEff(F) {
+          /* 線色は段ごとに、その段自身の係数から決める。上下平均の
+             線色は、片方が昼・片方が夜のときに中間グレーになり、
+             暗い地の上では暗過ぎ、明るい地の上では明る過ぎて、
+             どちらの地に対してもコントラストが不足する（旧方式の
+             全組み合わせ走査の最小値は約1.1）。段ごとの線色なら、
+             各段の地の上で端点色（夜は明色・昼は暗色）との混合に
+             なり、全組み合わせを通して実効色のコントラストが
+             3:1 を下回らない。センターライン・現在地ボタンの輪・
+             「i」ボタンの塗りは、上下で色が切り替わるハードストップの
+             グラデーションでこの2色を使い、矢印は塗りに選んだ地の
+             側の線色を使う */
+          var lineTopBase = mixc(SKY_NIGHT.line, SKY_DAY.line, lineFactor(fT));
+          var lineBotBase = mixc(SKY_NIGHT.line, SKY_DAY.line, lineFactor(fB));
+          function lineEff(base, F) {
             return [
-              0.6 * line[0] + 0.4 * F[0],
-              0.6 * line[1] + 0.4 * F[1],
-              0.6 * line[2] + 0.4 * F[2]
+              LINE_ALPHA * base[0] + (1 - LINE_ALPHA) * F[0],
+              LINE_ALPHA * base[1] + (1 - LINE_ALPHA) * F[1],
+              LINE_ALPHA * base[2] + (1 - LINE_ALPHA) * F[2]
             ];
           }
-          var btnFill = contrastRatio(arrowEff(bgT), bgT) >= contrastRatio(arrowEff(bgB), bgB)
-            ? bgT : bgB;
+          /* 円の塗りは上下どちらかの地の色そのものにする。平均の
+             ような第三の色は作らない。矢印は塗りの側の線色と全く
+             同じ rgba で描くため、塗りの上での実効色は、その地の
+             上を通るラインの実効色と一致する。塗りの候補は、
+             矢印のコントラストと、「i」の抜き色としてその塗りを
+             使った場合の上下両方の線色（「i」円の塗り）に対する
+             コントラストのうち、最悪値が大きい方を選ぶ
+             （同等なら上段の地にする） */
+          function fillScore(F, baseF) {
+            var s = contrastRatio(lineEff(baseF, F), F);
+            var gT = contrastRatio(F, lineTopBase);
+            var gB = contrastRatio(F, lineBotBase);
+            return Math.min(s, gT, gB);
+          }
+          var useTopFill = fillScore(bgT, lineTopBase) >= fillScore(bgB, lineBotBase);
+          var btnFill = useTopFill ? bgT : bgB;
+          var btnBase = useTopFill ? lineTopBase : lineBotBase;
           if (!frozenT) stage.style.setProperty('--bg-top', rgbCss(bgT));
           if (!frozenB) stage.style.setProperty('--bg-bottom', rgbCss(bgB));
           stage.style.setProperty('--bg-mid', rgbCss(btnFill));
-          stage.style.setProperty('--btn-ink', rgbaCss(line, 0.6));
-          stage.style.setProperty('--btn-ring', rgbaCss(line, 0.6));
-          stage.style.setProperty('--line', rgbCss(line));
-          stage.style.setProperty('--line-60', rgbaCss(line, 0.6));
+          stage.style.setProperty('--btn-ink', rgbaCss(btnBase, LINE_ALPHA));
+          if (!frozenT) stage.style.setProperty('--line-top', rgbaCss(lineTopBase, LINE_ALPHA));
+          if (!frozenB) stage.style.setProperty('--line-bottom', rgbaCss(lineBotBase, LINE_ALPHA));
+          if (!frozenT) stage.style.setProperty('--line-top-base', rgbCss(lineTopBase));
+          if (!frozenB) stage.style.setProperty('--line-bottom-base', rgbCss(lineBotBase));
+          stage.style.setProperty('--line-alpha', String(LINE_ALPHA));
+          stage.style.setProperty('--line', rgbCss(lineBotBase));
+          stage.style.setProperty('--line-60', rgbaCss(lineBotBase, LINE_ALPHA));
+          if (!frozenT) halfTop.el.style.setProperty('--line-60', rgbaCss(lineTopBase, LINE_ALPHA));
+          if (!frozenB) halfBottom.el.style.setProperty('--line-60', rgbaCss(lineBotBase, LINE_ALPHA));
           /* 帯の背景とサブ文字の色は段ごとに、その段自身の係数で
              決める。帯は各段の要素内にあるため、段の要素に変数を
              入れればその段の帯だけに効く */
