@@ -269,7 +269,9 @@
         font-weight: 600;
         line-height: 1;
         font-variant-numeric: tabular-nums;
-        color: var(--line);
+        /* 色はその段自身の昼夜係数から JS が --band-sub-ink に入れる
+           （上下平均の --line だと反対段の地と喧嘩して読めなくなる） */
+        color: var(--band-sub-ink, var(--line));
         white-space: nowrap;
         pointer-events: none;
       }
@@ -691,9 +693,12 @@
           h.el.style.setProperty('--h3', rgbaCss(c, 0.16 * s));
         }
 
-        /* 各段は独立に、共有要素（センターライン・帯・トースト）は
-           両段の昼係数の平均に追随させる。現在地ボタンの塗りだけは
-           平均を使わず、上下どちらかの地の色そのものにする */
+        /* 各段は独立に、共有要素（センターライン・トースト）は
+           両段の昼係数の平均に追随させる。帯の背景と .band-sub の色は
+           平均でなく、その帯が属する段自身の係数で決める（平均だと
+           反対段の地色と喧嘩し、オフセット表示が読めなくなる）。
+           現在地ボタンの塗りだけは平均を使わず、上下どちらかの
+           地の色そのものにする */
         function applySky() {
           var fT = colorFactor(dayFactor(halfTop)), fB = colorFactor(dayFactor(halfBottom));
           var fM = (fT + fB) / 2;
@@ -728,7 +733,13 @@
           stage.style.setProperty('--btn-ring', rgbaCss(line, 0.6));
           stage.style.setProperty('--line', rgbCss(line));
           stage.style.setProperty('--line-60', rgbaCss(line, 0.6));
-          stage.style.setProperty('--band-bg', rgbCss(mixc([38, 38, 30], [234, 231, 219], fM)));
+          /* 帯の背景とサブ文字の色は段ごとに、その段自身の係数で
+             決める。帯は各段の要素内にあるため、段の要素に変数を
+             入れればその段の帯だけに効く */
+          halfTop.el.style.setProperty('--band-bg', rgbCss(mixc([38, 38, 30], [234, 231, 219], fT)));
+          halfBottom.el.style.setProperty('--band-bg', rgbCss(mixc([38, 38, 30], [234, 231, 219], fB)));
+          halfTop.el.style.setProperty('--band-sub-ink', rgbCss(mixc(SKY_NIGHT.line, SKY_DAY.line, fT)));
+          halfBottom.el.style.setProperty('--band-sub-ink', rgbCss(mixc(SKY_NIGHT.line, SKY_DAY.line, fB)));
           stage.style.setProperty('--toast-bg', rgbaCss(mixc([0, 0, 0], [35, 33, 28], fM), 0.82));
           stage.style.setProperty('--toast-ink', rgbCss(mixc(SKY_NIGHT.line, SKY_DAY.bg, fM)));
         }
