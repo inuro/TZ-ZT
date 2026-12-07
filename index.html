@@ -36,10 +36,8 @@
          min は従来どおり cqw を選び、横長では cqh が上限になって
          上下段の内容が高さに収まる（正方形では cqw = cqh で従来どおり） */
       .stage {
-        width: 100vw;
-        height: 100dvh;
-        max-width: 100vw;
-        max-height: 100dvh;
+        position: fixed;
+        inset: 0;
         /* standalone（ホーム画面追加）ではステータスバーとホーム
            インジケータが画面に重なるため、ステージの内側にセーフエリア分を
            空け、上下段がセーフエリア内を均等に分割するようにする。
@@ -71,7 +69,6 @@
         color: #f2efe6;
         display: flex;
         flex-direction: column;
-        position: relative;
         overflow: hidden;
         touch-action: none;
         overscroll-behavior: none;
