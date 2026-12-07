@@ -17,10 +17,10 @@ Source and specification: https://github.com/inuro/TZ-ZT (specification: SPEC.md
 
 All interaction is by touch or mouse drag (pointer events) on either half, unless noted otherwise.
 
-- Horizontal swipe/drag: changes the time. 8 px of movement = 10 minutes. Dragging left/right moves the instant backward/forward in time.
-- Vertical swipe/drag: changes the date. 12 px of movement = 1 day. Dragging up moves toward the future.
+- Horizontal swipe/drag: changes the time in 10-minute steps. Dragging left/right moves the instant backward/forward in time.
+- Vertical swipe/drag: changes the date. Dragging up moves toward the future.
 - Drags have momentum: a flick keeps the value moving with exponential decay after release.
-- Double-tap a half: opens the time zone selector for that half. The selector is a horizontal band; swipe it sideways to move between offset groups (zones are grouped by UTC offset, 20 stops), then tap anywhere to close. While the selector is open, that half's colors stay frozen at the moment it was opened.
+- Double-tap a half: opens the time zone selector for that half. The selector is a horizontal band; swipe it sideways to move between offset groups (zones are grouped by UTC offset), then tap anywhere to close. While the selector is open, that half's colors stay frozen at the moment it was opened.
 - Long-press a half: copies that half's displayed time to the clipboard in the format `yyyy/mm/dd hh:mm (TZ)`, e.g. `2026/12/07 09:20 (JST)`.
 - Center button (circle with an arrow icon, on the center line): jumps both halves to the current time in the device's current location zone.
 - "?" button (right end of the center line): opens a small help dialog listing the gestures. Tap anywhere to close it.

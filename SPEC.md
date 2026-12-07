@@ -85,6 +85,7 @@
 
 - Web 版のページタイトル（`<title>`）は英語「Time Zone Converter」とする。
 - AIエージェント向けの説明は英語で、次の3点に同じ内容（機能と操作の概要、スワイプ操作への言及を含む）を入れる：`<meta name="description">`、schema.org の JSON-LD（WebApplication、featureList 付き。日本語名は alternateName）、サイト直下の `/llms.txt`（機能・操作方法・状態の読み方を構造化したテキスト）。
+- 説明文には実装定数（ピクセル数・ミリ秒・倍率・減衰値など）を書かない。利用者から見える挙動（刻み幅・初期値・コピー形式など）は書いてよい。
 - llms.txt はデプロイ対象ファイルに含める（.github/workflows/deploy.yml の dist 組み立てに含めること）。
 
 ## 11. 変更手順
