@@ -377,8 +377,12 @@
         align-items: center;
         column-gap: min(1.6cqw, 1.6cqh);
         row-gap: min(2.6cqw, 2.6cqh);
-        max-width: 92%;
-        font-size: min(3.4cqw, 3.4cqh);
+        /* カード幅はステージ幅の約75%。フォントサイズは、最も長い行
+           （Double tap : Current location、約12.3em）が横パディング
+           （左右計12単位）と列間隔（計3.2単位）を差し引いた残り
+           約59.8単位に収まる大きさにしてある */
+        width: 75%;
+        font-size: min(4.7cqw, 4.7cqh);
         font-weight: 400;
         line-height: 1.2;
         pointer-events: none;
