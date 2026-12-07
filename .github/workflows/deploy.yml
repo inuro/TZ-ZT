@@ -1,0 +1,33 @@
+name: Deploy to timezone.inuro.dev
+
+# Deploy only on pushes to main. Never on pull requests:
+# fork PRs must not be able to run this workflow or reach the secrets.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble site files
+        run: |
+          mkdir dist
+          cp index.html manifest.webmanifest icon-192.png icon-512.png apple-touch-icon.png favicon-32.png dist/
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=tz-zt --branch=main
