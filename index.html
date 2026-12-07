@@ -67,9 +67,13 @@
            暗い地に対しても明るい地に対してもコントラストが不足する）。
            --line-top／--line-bottom は各段側の線の rgba（不透明度は
            JS の LINE_ALPHA）、*-base は不透明度なしの同色で、現在地
-           ボタンの輪のグラデーションと「i」ボタンの塗りに使う。
+           ボタンの輪のグラデーションに使う。
            --line／--line-60 は代表値（下段側）で、帯のサブ表示の
-           フォールバックとボタンのフォーカス枠に使う */
+           フォールバックとボタンのフォーカス枠に使う。
+           例外は「i」ボタンの塗り（--info-fill）だけ：上下平均の
+           係数で混ぜた単一の線色（不透明）を JS が入れ、字の色
+           （--info-ink）はその塗りとコントラストが高い方の地色
+           （夜の地色か昼の地色か）を JS が選んで入れる */
         --line: #f2efe6;
         --line-60: rgba(242,239,230,.75);
         --line-top: rgba(242,239,230,.75);
@@ -77,6 +81,8 @@
         --line-top-base: #f2efe6;
         --line-bottom-base: #f2efe6;
         --line-alpha: .75;
+        --info-fill: #f2efe6;
+        --info-ink: #171712;
         /* 現在地ボタンの色。塗り（--bg-mid）は上下どちらかの地の色
            そのもの（平均のような第三の色は使わない）で、JS が矢印との
            コントラストが大きい方の地を選んで入れる。矢印は、塗りに
@@ -318,14 +324,14 @@
       .toast[hidden] { display: none; }
 
       /* 「i」ボタン：センターラインの右端に乗り、右端からは少し
-         内側に開ける。大きさは現在地ボタンの約7割。配色は現在地
-         ボタンの逆：円の中はセンターラインと全く同じ色（各段側の
-         線色そのもの、不透明）で塗りつぶし、「i」の字は抜き色
-         （現在地ボタンの塗りと同じ地色 --bg-mid）でボールドに
-         描く。輪の別色は付けない。縦位置は現在地ボタンと全く
-         同じ式でセンターラインに合わせる。段の要素の子ではない
-         ので、押下が両段のドラッグ／ダブルタップ／長押しに
-         伝わらない */
+         内側に開ける。大きさは現在地ボタンの約7割。円の塗りは
+         上下の地で塗り分けず、線に使われている色の単一色
+         （上下平均の係数で混ぜた線色 --info-fill、不透明）で
+         塗りつぶし、「i」の字はその塗りとコントラストになる
+         色（--info-ink）でボールドに描く。輪の別色は付けない。
+         縦位置は現在地ボタンと全く同じ式でセンターラインに
+         合わせる。段の要素の子ではないので、押下が両段の
+         ドラッグ／ダブルタップ／長押しに伝わらない */
       .info-btn {
         position: absolute;
         right: calc(min(2.5cqw, 2.5cqh) + env(safe-area-inset-right, 0px));
@@ -335,8 +341,8 @@
         height: clamp(28px, min(6.7cqw, 6.7cqh), 45px);
         border-radius: 50%;
         border: none;
-        background: linear-gradient(to bottom, var(--line-top-base) 50%, var(--line-bottom-base) 50%);
-        color: var(--bg-mid);
+        background: var(--info-fill);
+        color: var(--info-ink);
         font-size: clamp(13px, min(3.8cqw, 3.8cqh), 22px);
         font-weight: 800;
         line-height: 1;
@@ -830,9 +836,11 @@
           h.el.style.setProperty('--h3', rgbaCss(c, 0.16 * s));
         }
 
-        /* 各段は独立に色を決める。トーストだけは両段の昼係数の平均に
-           追随させ、センターライン・現在地ボタン・「i」ボタンの線色は
-           平均を使わず段ごとの色を使う（理由は下の線色のコメント）。
+        /* 各段は独立に色を決める。トーストは両段の昼係数の平均に
+           追随させ、センターライン・現在地ボタンの線色は平均を
+           使わず段ごとの色を使う（理由は下の線色のコメント）。
+           「i」ボタンの円の塗りだけは例外で、上下平均の係数で
+           混ぜた単一の線色を使う（下の「i」ボタンの塗りの計算）。
            帯の背景と .band-sub の色も平均でなく、その帯が属する段自身の
            係数で決める（平均だと反対段の地色と喧嘩し、オフセット表示が
            読めなくなる）。現在地ボタンの塗りは上下どちらかの地の色
@@ -864,10 +872,11 @@
              全組み合わせ走査の最小値は約1.1）。段ごとの線色なら、
              各段の地の上で端点色（夜は明色・昼は暗色）との混合に
              なり、全組み合わせを通して実効色のコントラストが
-             3:1 を下回らない。センターライン・現在地ボタンの輪・
-             「i」ボタンの塗りは、上下で色が切り替わるハードストップの
-             グラデーションでこの2色を使い、矢印は塗りに選んだ地の
-             側の線色を使う */
+             3:1 を下回らない。センターライン・現在地ボタンの輪は、
+             上下で色が切り替わるハードストップのグラデーションで
+             この2色を使い、矢印は塗りに選んだ地の側の線色を使う。
+             「i」ボタンの塗りはこの2色では塗り分けず、単一色にする
+             （下の「i」ボタンの塗りの計算） */
           var lineTopBase = mixc(SKY_NIGHT.line, SKY_DAY.line, lineFactor(fT));
           var lineBotBase = mixc(SKY_NIGHT.line, SKY_DAY.line, lineFactor(fB));
           function lineEff(base, F) {
@@ -877,14 +886,12 @@
               LINE_ALPHA * base[2] + (1 - LINE_ALPHA) * F[2]
             ];
           }
-          /* 円の塗りは上下どちらかの地の色そのものにする。平均の
-             ような第三の色は作らない。矢印は塗りの側の線色と全く
-             同じ rgba で描くため、塗りの上での実効色は、その地の
-             上を通るラインの実効色と一致する。塗りの候補は、
-             矢印のコントラストと、「i」の抜き色としてその塗りを
-             使った場合の上下両方の線色（「i」円の塗り）に対する
-             コントラストのうち、最悪値が大きい方を選ぶ
-             （同等なら上段の地にする） */
+          /* 現在地ボタンの円の塗りは上下どちらかの地の色そのものに
+             する。平均のような第三の色は作らない。矢印は塗りの側の
+             線色と全く同じ rgba で描くため、塗りの上での実効色は、
+             その地の上を通るラインの実効色と一致する。塗りの候補の
+             選び方（fillScore）は現在地ボタンの配色を変えないため
+             従来どおりとする（同等なら上段の地にする） */
           function fillScore(F, baseF) {
             var s = contrastRatio(lineEff(baseF, F), F);
             var gT = contrastRatio(F, lineTopBase);
@@ -898,6 +905,16 @@
           if (!frozenB) stage.style.setProperty('--bg-bottom', rgbCss(bgB));
           stage.style.setProperty('--bg-mid', rgbCss(btnFill));
           stage.style.setProperty('--btn-ink', rgbaCss(btnBase, LINE_ALPHA));
+          /* 「i」ボタンの塗り：上下の地で塗り分けない。上下平均の
+             係数 fM で混ぜた単一の線色（センターラインを上下分割
+             する前の線色に相当）を不透明で塗る。字の色は、その
+             塗りに対してコントラストが高い方の地色（夜の地色か
+             昼の地色か）にする */
+          var infoFillBase = mixc(SKY_NIGHT.line, SKY_DAY.line, lineFactor(fM));
+          var infoInk = contrastRatio(infoFillBase, SKY_NIGHT.bg) >= contrastRatio(infoFillBase, SKY_DAY.bg)
+            ? SKY_NIGHT.bg : SKY_DAY.bg;
+          stage.style.setProperty('--info-fill', rgbCss(infoFillBase));
+          stage.style.setProperty('--info-ink', rgbCss(infoInk));
           if (!frozenT) stage.style.setProperty('--line-top', rgbaCss(lineTopBase, LINE_ALPHA));
           if (!frozenB) stage.style.setProperty('--line-bottom', rgbaCss(lineBotBase, LINE_ALPHA));
           if (!frozenT) stage.style.setProperty('--line-top-base', rgbCss(lineTopBase));
