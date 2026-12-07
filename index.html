@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="TimeZone" />
 
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>タイムゾーン換算</title>
     <style>
@@ -49,7 +49,18 @@
         padding-top: env(safe-area-inset-top, 0px);
         padding-bottom: env(safe-area-inset-bottom, 0px);
         container-type: size;
-        background: #171712;
+        /* 空の色は各段の太陽（日の出・日の入り）から JS が毎描画で決める。
+           変数の初期値は夜の端点。ステージ自体の背景はセーフエリアの
+           余白部分に見えるため、上下段の色をそのまま上下に並べる */
+        --bg-top: #171712;
+        --bg-bottom: #171712;
+        --bg-mid: #171712;
+        --line: #f2efe6;
+        --line-60: rgba(242,239,230,.6);
+        --band-bg: #26261e;
+        --toast-bg: rgba(0,0,0,.78);
+        --toast-ink: #f2efe6;
+        background: linear-gradient(to bottom, var(--bg-top) 50%, var(--bg-bottom) 50%);
         color: #f2efe6;
         display: flex;
         flex-direction: column;
@@ -75,10 +86,10 @@
         outline: none;
       }
       .half:active { cursor: grabbing; }
-      .half:focus-visible { box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
+      .half:focus-visible { box-shadow: inset 0 0 0 2px var(--line-60); }
 
-      .half.top { color: #b99cfc; padding-bottom: min(6cqw, 6cqh); }    /* 紫系（zipcode の accent-1 #6344F5 を、旧上段アンバーと同程度に読める明るさまで持ち上げた色） */
-      .half.bottom { color: #10c690; padding-top: min(6cqw, 6cqh); } /* 緑系（zipcode の accent-2 #0EB58B を、旧下段オリーブと同程度の明るさ・鮮やかさにそろえた色） */
+      .half.top { color: #b99cfc; background: var(--bg-top); padding-bottom: min(6cqw, 6cqh); }    /* 紫系（zipcode の accent-1 #6344F5 を、旧上段アンバーと同程度に読める明るさまで持ち上げた色）。色は JS が太陽係数で上書きする */
+      .half.bottom { color: #10c690; background: var(--bg-bottom); padding-top: min(6cqw, 6cqh); } /* 緑系（zipcode の accent-2 #0EB58B を、旧下段オリーブと同程度の明るさ・鮮やかさにそろえた色）。同上 */
 
       .content {
         display: flex;
@@ -116,7 +127,7 @@
       .hairline {
         flex: 0 0 auto;
         height: 3px;
-        background: rgba(242,239,230,.6);
+        background: var(--line-60);
         position: relative;
         z-index: 1;
       }
@@ -134,9 +145,9 @@
         width: clamp(40px, min(9.6cqw, 9.6cqh), 64px);
         height: clamp(40px, min(9.6cqw, 9.6cqh), 64px);
         border-radius: 50%;
-        border: 3px solid rgba(242,239,230,.6);
-        background: #171712;
-        color: #f2efe6;
+        border: 3px solid var(--line-60);
+        background: var(--bg-mid);
+        color: var(--line);
         display: grid;
         place-items: center;
         padding: 0;
@@ -144,9 +155,9 @@
         touch-action: none;
         z-index: 5;
       }
-      .now-btn:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
+      .now-btn:focus-visible { box-shadow: 0 0 0 2px var(--line-60); }
       .now-btn svg { width: 44%; height: 44%; display: block; }
-      .now-btn:active { background: #23231b; }
+      .now-btn:active { filter: brightness(1.18); }
 
       /* タイムゾーン選択の帯：その段に被さる横帯 */
       .band {
@@ -156,7 +167,7 @@
         top: 50%;
         transform: translateY(-50%);
         height: 52%;
-        background: #26261e;
+        background: var(--band-bg);
         border-top: 3px solid currentColor;
         border-bottom: 3px solid currentColor;
         display: flex;
@@ -182,7 +193,7 @@
         font-weight: 600;
         line-height: 1;
         font-variant-numeric: tabular-nums;
-        color: #f2efe6;
+        color: var(--line);
         white-space: nowrap;
         pointer-events: none;
       }
@@ -192,8 +203,8 @@
         position: absolute;
         left: 50%;
         transform: translateX(-50%);
-        background: rgba(0,0,0,.78);
-        color: #f2efe6;
+        background: var(--toast-bg);
+        color: var(--toast-ink);
         font-size: min(4.4cqw, 4.4cqh);
         font-weight: 600;
         font-variant-numeric: tabular-nums;
@@ -258,44 +269,45 @@
         var DECAY = 3.0;           // 慣性の減衰（1/秒）
         var STOP_STEPS = 30;       // 慣性を続ける最低速度（ステップ/秒）
 
-        /* 経度順（西→東）の候補リスト */
+        /* 経度順（西→東）の候補リスト。[2][3] は代表都市の緯度・経度で、
+           日の出・日の入りの計算に使う */
         var CITIES = [
-          ['Honolulu', 'Pacific/Honolulu'],
-          ['Vancouver', 'America/Vancouver'],
-          ['Los Angeles', 'America/Los_Angeles'],
-          ['Phoenix', 'America/Phoenix'],
-          ['Denver', 'America/Denver'],
-          ['Mexico City', 'America/Mexico_City'],
-          ['Chicago', 'America/Chicago'],
-          ['Toronto', 'America/Toronto'],
-          ['New York', 'America/New_York'],
-          ['Lima', 'America/Lima'],
-          ['Santiago', 'America/Santiago'],
-          ['Buenos Aires', 'America/Argentina/Buenos_Aires'],
-          ['São Paulo', 'America/Sao_Paulo'],
-          ['Reykjavik', 'Atlantic/Reykjavik'],
-          ['London', 'Europe/London'],
-          ['Paris', 'Europe/Paris'],
-          ['Berlin', 'Europe/Berlin'],
-          ['Johannesburg', 'Africa/Johannesburg'],
-          ['Istanbul', 'Europe/Istanbul'],
-          ['Cairo', 'Africa/Cairo'],
-          ['Moscow', 'Europe/Moscow'],
-          ['Tehran', 'Asia/Tehran'],
-          ['Dubai', 'Asia/Dubai'],
-          ['Karachi', 'Asia/Karachi'],
-          ['Kolkata', 'Asia/Kolkata'],
-          ['Dhaka', 'Asia/Dhaka'],
-          ['Bangkok', 'Asia/Bangkok'],
-          ['Singapore', 'Asia/Singapore'],
-          ['Jakarta', 'Asia/Jakarta'],
-          ['Hong Kong', 'Asia/Hong_Kong'],
-          ['Perth', 'Australia/Perth'],
-          ['Taipei', 'Asia/Taipei'],
-          ['Seoul', 'Asia/Seoul'],
-          ['Tokyo', 'Asia/Tokyo'],
-          ['Sydney', 'Australia/Sydney'],
-          ['Auckland', 'Pacific/Auckland']
+          ['Honolulu', 'Pacific/Honolulu', 21.3069, -157.8583],
+          ['Vancouver', 'America/Vancouver', 49.2827, -123.1207],
+          ['Los Angeles', 'America/Los_Angeles', 34.0522, -118.2437],
+          ['Phoenix', 'America/Phoenix', 33.4484, -112.0740],
+          ['Denver', 'America/Denver', 39.7392, -104.9903],
+          ['Mexico City', 'America/Mexico_City', 19.4326, -99.1332],
+          ['Chicago', 'America/Chicago', 41.8781, -87.6298],
+          ['Toronto', 'America/Toronto', 43.6532, -79.3832],
+          ['New York', 'America/New_York', 40.7128, -74.0060],
+          ['Lima', 'America/Lima', -12.0464, -77.0428],
+          ['Santiago', 'America/Santiago', -33.4489, -70.6693],
+          ['Buenos Aires', 'America/Argentina/Buenos_Aires', -34.6037, -58.3816],
+          ['São Paulo', 'America/Sao_Paulo', -23.5505, -46.6333],
+          ['Reykjavik', 'Atlantic/Reykjavik', 64.1466, -21.9426],
+          ['London', 'Europe/London', 51.5074, -0.1278],
+          ['Paris', 'Europe/Paris', 48.8566, 2.3522],
+          ['Berlin', 'Europe/Berlin', 52.5200, 13.4050],
+          ['Johannesburg', 'Africa/Johannesburg', -26.2041, 28.0473],
+          ['Istanbul', 'Europe/Istanbul', 41.0082, 28.9784],
+          ['Cairo', 'Africa/Cairo', 30.0444, 31.2357],
+          ['Moscow', 'Europe/Moscow', 55.7558, 37.6173],
+          ['Tehran', 'Asia/Tehran', 35.6892, 51.3890],
+          ['Dubai', 'Asia/Dubai', 25.2048, 55.2708],
+          ['Karachi', 'Asia/Karachi', 24.8608, 67.0011],
+          ['Kolkata', 'Asia/Kolkata', 22.5726, 88.3639],
+          ['Dhaka', 'Asia/Dhaka', 23.8103, 90.4125],
+          ['Bangkok', 'Asia/Bangkok', 13.7563, 100.5018],
+          ['Singapore', 'Asia/Singapore', 1.3521, 103.8198],
+          ['Jakarta', 'Asia/Jakarta', -6.2088, 106.8456],
+          ['Hong Kong', 'Asia/Hong_Kong', 22.3193, 114.1694],
+          ['Perth', 'Australia/Perth', -31.9505, 115.8605],
+          ['Taipei', 'Asia/Taipei', 25.0330, 121.5654],
+          ['Seoul', 'Asia/Seoul', 37.5665, 126.9780],
+          ['Tokyo', 'Asia/Tokyo', 35.6762, 139.6503],
+          ['Sydney', 'Australia/Sydney', -33.8688, 151.2093],
+          ['Auckland', 'Pacific/Auckland', -36.8485, 174.7633]
         ];
 
         /* 状態は1つの瞬間だけ。10分グリッドにスナップして保持する */
@@ -317,7 +329,9 @@
             toast: document.getElementById('toast' + prefix),
             lastTapAt: 0,
             copyText: '',
-            toastTimer: null
+            toastTimer: null,
+            sunKey: null,   // 日の出・日の入りキャッシュのキー（TZ＋表示日付）
+            sunDays: null   // 前日・当日・翌日の {rise,set} または {polar:0|1}
           };
         }
         /* デフォルト：上段＝現在地、下段＝JST。
@@ -426,6 +440,141 @@
           var seg = tz.split('/').pop().replace(/_/g, ' ');
           return seg;
         }
+        /* ---- 太陽計算（SunCalc 相当をページ内に実装。通信は使わない） ---- */
+        var RAD = Math.PI / 180;
+        var J1970 = 2440588, J2000 = 2451545, OBLIQ = RAD * 23.4397, JC0 = 0.0009;
+        function toDays(ms) { return ms / 86400000 - 0.5 + J1970 - J2000; }
+        function fromJulian(j) { return (j + 0.5 - J1970) * 86400000; }
+        function sunCoords(d) {
+          var M = RAD * (357.5291 + 0.98560028 * d);
+          var C = RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
+          var L = M + C + RAD * 102.9372 + Math.PI;
+          return {
+            M: M, L: L,
+            dec: Math.asin(Math.sin(OBLIQ) * Math.sin(L)),
+            ra: Math.atan2(Math.sin(L) * Math.cos(OBLIQ), Math.cos(L))
+          };
+        }
+        /* 太陽高度（ラジアン） */
+        function solarAlt(ms, lat, lng) {
+          var lw = RAD * -lng, phi = RAD * lat, d = toDays(ms);
+          var c = sunCoords(d);
+          var H = RAD * (280.16 + 360.9856235 * d) - lw - c.ra;
+          return Math.asin(Math.sin(phi) * Math.sin(c.dec) + Math.cos(phi) * Math.cos(c.dec) * Math.cos(H));
+        }
+        /* dateMs が属する太陽周期の日の出・日の入り（ms）。
+           極地などでその日に存在しない場合は null */
+        function sunTimes(dateMs, lat, lng) {
+          var lw = RAD * -lng, phi = RAD * lat;
+          var n = Math.round(toDays(dateMs) - JC0 - lw / (2 * Math.PI));
+          var ds = JC0 + lw / (2 * Math.PI) + n;
+          var c = sunCoords(ds);
+          function transitJ(x) { return J2000 + x + 0.0053 * Math.sin(c.M) - 0.0069 * Math.sin(2 * c.L); }
+          var Jnoon = transitJ(ds);
+          var h = -0.833 * RAD;
+          var arg = (Math.sin(h) - Math.sin(phi) * Math.sin(c.dec)) / (Math.cos(phi) * Math.cos(c.dec));
+          if (!(arg >= -1 && arg <= 1)) return null;
+          var w = Math.acos(arg);
+          var Jset = transitJ(JC0 + (w + lw) / (2 * Math.PI) + n);
+          return { rise: fromJulian(Jnoon - (Jset - Jnoon)), set: fromJulian(Jset) };
+        }
+        function coordsFor(tz) {
+          for (var i = 0; i < CITIES.length; i++) {
+            if (CITIES[i][1] === tz) return [CITIES[i][2], CITIES[i][3]];
+          }
+          /* リスト外のゾーン（候補に無い現在地など）は、UTCオフセットから
+             経度を近似し、緯度は中緯度で代表させる */
+          return [35, offsetMs(tz, instant) / 240000];
+        }
+
+        /* ---- 空の色：背景色は「表示中の瞬間」の純粋な関数 ----
+           日の出・日の入りは単なる境目で、使う色は夜と昼の端点だけ。
+           遷移区間は前後2時間、smoothstep でなめらかにつなぐ */
+        var TRANS_MS = 2 * 3600000;
+        function smooth01(x) {
+          x = x < 0 ? 0 : x > 1 ? 1 : x;
+          return x * x * (3 - 2 * x);
+        }
+        /* その段の昼係数：0＝夜、1＝昼。前日・翌日の境目も見るのは、
+           日付が変わる瞬間に係数が跳ばないようにするため */
+        function dayFactor(h) {
+          var p = partsOf(fmts(h.tz).main, instant);
+          var key = h.tz + '|' + p.year + '/' + p.month + '/' + p.day;
+          if (h.sunKey !== key) {
+            h.sunKey = key;
+            var ll = coordsFor(h.tz);
+            h.sunDays = [];
+            for (var k = -1; k <= 1; k++) {
+              var noonUtc = Date.UTC(+p.year, +p.month - 1, +p.day + k, 12);
+              var localNoon = noonUtc - offsetMs(h.tz, noonUtc);
+              var t = sunTimes(localNoon, ll[0], ll[1]);
+              if (t) h.sunDays.push(t);
+              else h.sunDays.push({ polar: solarAlt(localNoon, ll[0], ll[1]) > 0 ? 1 : 0 });
+            }
+          }
+          var today = h.sunDays[1];
+          if (today.polar !== undefined) return today.polar;
+          var f = 0;
+          for (var i = 0; i < h.sunDays.length; i++) {
+            var d = h.sunDays[i];
+            if (d.polar !== undefined) continue;
+            var rise = smooth01((instant - (d.rise - TRANS_MS)) / (2 * TRANS_MS));
+            var set = 1 - smooth01((instant - (d.set - TRANS_MS)) / (2 * TRANS_MS));
+            var v = Math.min(rise, set);
+            if (v > f) f = v;
+          }
+          return f;
+        }
+
+        /* 端点：夜は現在の Dark 配色、昼は承認済み Light モックの配色 */
+        var SKY_NIGHT = { bg: [23, 23, 18], top: [185, 156, 252], bottom: [16, 198, 144], line: [242, 239, 230] };
+        var SKY_DAY = { bg: [245, 243, 237], top: [99, 68, 245], bottom: [11, 138, 103], line: [35, 33, 28] };
+        /* 背景だけは端点の直線補間からわずかに外し、夜側でほんのり
+           ブルー寄り、昼側で温かいクリーム寄りを経由させる。
+           日の出・日の入り自体に特別な色は付けない */
+        var BG_STOPS = [
+          [0, [23, 23, 18]],
+          [0.35, [92, 99, 110]],
+          [0.65, [176, 168, 148]],
+          [1, [245, 243, 237]]
+        ];
+        function mixc(a, b, t) {
+          return [
+            Math.round(a[0] + (b[0] - a[0]) * t),
+            Math.round(a[1] + (b[1] - a[1]) * t),
+            Math.round(a[2] + (b[2] - a[2]) * t)
+          ];
+        }
+        function bgAt(f) {
+          for (var i = 1; i < BG_STOPS.length; i++) {
+            if (f <= BG_STOPS[i][0]) {
+              var p0 = BG_STOPS[i - 1], p1 = BG_STOPS[i];
+              return mixc(p0[1], p1[1], (f - p0[0]) / (p1[0] - p0[0]));
+            }
+          }
+          return BG_STOPS[BG_STOPS.length - 1][1].slice();
+        }
+        function rgbCss(c) { return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
+        function rgbaCss(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+
+        /* 各段は独立に、共有要素（センターライン・現在地ボタン・帯・
+           トースト）は両段の昼係数の平均に追随させる */
+        function applySky() {
+          var fT = dayFactor(halfTop), fB = dayFactor(halfBottom);
+          var fM = (fT + fB) / 2;
+          halfTop.el.style.color = rgbCss(mixc(SKY_NIGHT.top, SKY_DAY.top, fT));
+          halfBottom.el.style.color = rgbCss(mixc(SKY_NIGHT.bottom, SKY_DAY.bottom, fB));
+          var line = mixc(SKY_NIGHT.line, SKY_DAY.line, fM);
+          stage.style.setProperty('--bg-top', rgbCss(bgAt(fT)));
+          stage.style.setProperty('--bg-bottom', rgbCss(bgAt(fB)));
+          stage.style.setProperty('--bg-mid', rgbCss(bgAt(fM)));
+          stage.style.setProperty('--line', rgbCss(line));
+          stage.style.setProperty('--line-60', rgbaCss(line, 0.6));
+          stage.style.setProperty('--band-bg', rgbCss(mixc([38, 38, 30], [234, 231, 219], fM)));
+          stage.style.setProperty('--toast-bg', rgbaCss(mixc([0, 0, 0], [35, 33, 28], fM), 0.82));
+          stage.style.setProperty('--toast-ink', rgbCss(mixc(SKY_NIGHT.line, SKY_DAY.bg, fM)));
+        }
+
         function pad2(n) { return (n < 10 ? '0' : '') + n; }
         function offsetStr(tz, ms) {
           var p = partsOf(fmts(tz).wall, ms);
@@ -519,7 +668,7 @@
           h.el.setAttribute('aria-valuetext', h.copyText);
           if (sel && sel.half === h) renderBand();
         }
-        function render() { renderHalf(halfTop); renderHalf(halfBottom); }
+        function render() { renderHalf(halfTop); renderHalf(halfBottom); applySky(); }
 
         function setInstant(ms) {
           var next = Math.round(ms / STEP_MS) * STEP_MS;
