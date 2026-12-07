@@ -1,0 +1,33 @@
+# Time Zone Converter
+
+> A single-page web app that shows one moment in time in two time zones at once, stacked in two halves (top and bottom). It is designed for touch operation: swipes change the displayed time and date. The background color of each half follows the sun in that zone (light during the day, dark at night). The app runs entirely in the browser; it has no accounts, no settings to save, and no server-side state.
+
+Live site: https://timezone.inuro.dev/
+Source and specification: https://github.com/inuro/TZ-ZT (specification: SPEC.md in that repository)
+
+## What it does
+
+- Both halves always show the same instant, rendered in two different time zones. Changing anything in one half updates the other half immediately.
+- The instant is snapped to a 10-minute grid.
+- Default zones on load: top = the device's local time zone (if the local zone is JST, top = America/Los_Angeles instead), bottom = JST (Tokyo).
+- Each half shows, top to bottom in its half: the zone abbreviation and city (e.g. "PST (Los Angeles)"), the date, the time (24-hour, HH:MM), and the UTC offset.
+- The background of each half is computed from the sun position for that zone's representative city on the displayed date: it interpolates between a dark night palette and a light day palette across one hour around sunrise and sunset.
+
+## How to operate it
+
+All interaction is by touch or mouse drag (pointer events) on either half, unless noted otherwise.
+
+- Horizontal swipe/drag: changes the time. 8 px of movement = 10 minutes. Dragging left/right moves the instant backward/forward in time.
+- Vertical swipe/drag: changes the date. 12 px of movement = 1 day. Dragging up moves toward the future.
+- Drags have momentum: a flick keeps the value moving with exponential decay after release.
+- Double-tap a half: opens the time zone selector for that half. The selector is a horizontal band; swipe it sideways to move between offset groups (zones are grouped by UTC offset, 20 stops), then tap anywhere to close. While the selector is open, that half's colors stay frozen at the moment it was opened.
+- Long-press a half: copies that half's displayed time to the clipboard in the format `yyyy/mm/dd hh:mm (TZ)`, e.g. `2026/12/07 09:20 (JST)`.
+- Center button (circle with an arrow icon, on the center line): jumps both halves to the current time in the device's current location zone.
+- "?" button (right end of the center line): opens a small help dialog listing the gestures. Tap anywhere to close it.
+- Keyboard: arrow keys move the time in 10-minute steps when a half has focus.
+
+## Notes for agents
+
+- There is no URL parameter, form, or API for setting the time or zones; state exists only in the page. To set a specific time, drive the drag gestures (or the keyboard) and read the result from the page text.
+- The two halves' text content (zone label, date, time, offset) is plain DOM text and can be read directly from the rendered page.
+- The page is a single self-contained HTML file with no network calls at runtime.

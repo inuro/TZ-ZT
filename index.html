@@ -13,7 +13,36 @@
 <meta name="apple-mobile-web-app-title" content="TimeZone" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
-    <title>タイムゾーン換算</title>
+    <title>Time Zone Converter</title>
+    <meta
+      name="description"
+      content="Time Zone Converter is a touch-first web app that shows the same moment in two time zones at once, one zone in the top half of the screen and the other in the bottom half. Swipe horizontally to change the time in 10-minute steps. Swipe vertically to change the date. Double-tap a half to open the time zone picker for that zone. Long-press to copy the displayed time. The background color of each half follows day and night (the sun's position) in its own time zone, shifting continuously from a dark night tone to a bright daytime tone."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Time Zone Converter",
+        "alternateName": "タイムゾーン換算",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Any (web browser)",
+        "browserRequirements": "Requires JavaScript and touch or pointer input",
+        "description": "A touch-first time zone converter that displays the same moment in two time zones simultaneously, one zone in the top half of the screen and the other in the bottom half. Swipe horizontally to change the time in 10-minute increments. Swipe vertically to change the date. Double-tap a half to select that half's time zone. Long-press to copy the displayed time. Each half's background color follows day and night in its own time zone, based on the sun.",
+        "featureList": [
+          "Displays the same moment in two time zones at once, stacked vertically (top half and bottom half)",
+          "Horizontal swipe changes the time in 10-minute steps",
+          "Vertical swipe changes the date",
+          "Double-tap a half to open the time zone picker and change that zone",
+          "Long-press copies the displayed time",
+          "Background color of each half follows day and night (sun position) in that half's time zone"
+        ],
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
     <style>
       * { box-sizing: border-box; }
       html, body { height: 100%; }
