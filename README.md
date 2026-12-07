@@ -16,7 +16,7 @@ The same `index.html` is also published as a phone web app: https://timezone.inu
 
 Ask your own Muse to "build it according to this repository" and it can recreate this Space.
 
-- The source of truth is the included `index.html` (a single file). Behavior and design are specified by the source itself — Muse should read it and create it as a Space as-is.
+- The specification's source of truth is [SPEC.md](SPEC.md) (in Japanese); the implementation is the included `index.html` (a single file). Muse should read SPEC.md first, then create the Space so that it matches both.
 - The target is the Muse Charm screen. Do not adapt it into a regular web page or a phone UI.
 
 ## How to open it on the Charm
