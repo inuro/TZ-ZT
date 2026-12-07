@@ -295,6 +295,69 @@
       .half.top .toast { top: 5%; }
       .half.bottom .toast { bottom: 5%; }
       .toast[hidden] { display: none; }
+
+      /* 右下の「i」ボタン：現在地ボタンと同じ配色（塗り --bg-mid、
+         輪と文字はセンターラインと同じ rgba）で昼・夜どちらでも見える。
+         絶対配置はステージの padding box 基準のため、セーフエリア分を
+         オフセットに足して隅から少し内側に置く。段の要素の子ではない
+         ので、押下が下段のドラッグ／ダブルタップ／長押しに伝わらない */
+      .info-btn {
+        position: absolute;
+        right: calc(10px + env(safe-area-inset-right, 0px));
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        width: clamp(30px, min(7.5cqw, 7.5cqh), 42px);
+        height: clamp(30px, min(7.5cqw, 7.5cqh), 42px);
+        border-radius: 50%;
+        border: 2px solid var(--btn-ring);
+        background: var(--bg-mid);
+        color: var(--btn-ink);
+        font-size: clamp(15px, min(4.2cqw, 4.2cqh), 22px);
+        font-weight: 700;
+        line-height: 1;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        cursor: pointer;
+        touch-action: none;
+        z-index: 5;
+      }
+      .info-btn:focus-visible { box-shadow: 0 0 0 2px var(--line-60); }
+      .info-btn:active { filter: brightness(1.18); }
+
+      /* 説明ダイアログ：画面中央のカード。地は常に濃色・文字は明色で、
+         昼・夜どちらの配色でも読める。どこかをタップしたら閉じる */
+      .help-overlay {
+        position: absolute;
+        inset: 0;
+        background: rgba(10, 10, 8, .35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        touch-action: none;
+        z-index: 10;
+      }
+      .help-overlay[hidden] { display: none; }
+      .help-card {
+        background: rgba(22, 22, 17, .96);
+        color: #f2efe6;
+        border: 1px solid rgba(242, 239, 230, .25);
+        border-radius: 16px;
+        padding: min(5cqw, 5cqh) min(6cqw, 6cqh);
+        display: flex;
+        flex-direction: column;
+        gap: min(2.6cqw, 2.6cqh);
+        font-size: min(4.8cqw, 4.8cqh);
+        font-weight: 600;
+        line-height: 1.2;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+      .help-card svg {
+        width: 1em;
+        height: 1em;
+        display: inline-block;
+        vertical-align: -0.12em;
+      }
     </style>
   </head>
   <body>
@@ -332,6 +395,16 @@
         </div>
         <div class="toast" id="toastBottom" hidden></div>
       </section>
+
+      <button class="info-btn" id="infoBtn" type="button" aria-label="Help">i</button>
+
+      <div class="help-overlay" id="helpOverlay" hidden>
+        <div class="help-card">
+          <div>Double tap — Time zone</div>
+          <div>Long press — Copy</div>
+          <div><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 2 11 13 2 9.2 22 2Z M22 2 15.2 22 11 13 22 2Z"/></svg> — Current location</div>
+        </div>
+      </div>
     </main>
 
     <script>
@@ -1339,6 +1412,24 @@
             halfTop.tz = local;
           }
           render();
+        });
+
+        /* ---- 右下の「i」ボタンと説明ダイアログ ----
+           ボタンは段の要素の外にあるため押下は段へ伝わらないが、
+           念のため伝播も止める。ダイアログは表示中は全面を覆い、
+           どこかをタップしたら閉じる（閉じるまでは下の要素へ
+           クリックが届かないよう、pointerdown と click の両方を止める） */
+        var helpOverlay = document.getElementById('helpOverlay');
+        var infoBtn = document.getElementById('infoBtn');
+        infoBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        infoBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          helpOverlay.hidden = false;
+        });
+        helpOverlay.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        helpOverlay.addEventListener('click', function (e) {
+          e.stopPropagation();
+          helpOverlay.hidden = true;
         });
 
         /* サイズ変更・フォント読み込み完了でもインク間隔を測り直す
