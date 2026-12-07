@@ -84,11 +84,6 @@
         cursor: grab;
         touch-action: none;
         outline: none;
-        /* 縁取り用の変数（JS が太陽遷移の区間だけ値を入れる。
-           夜・昼の両端では幅 0・透明で、従来の見た目のまま） */
-        --ow: 0px;
-        --oc: transparent;
-        --osh: rgba(0, 0, 0, 0);
       }
       .half:active { cursor: grabbing; }
       .half:focus-visible { box-shadow: inset 0 0 0 2px var(--line-60); }
@@ -128,18 +123,6 @@
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
-
-      /* 遷移の中間で背景と文字の明るさが揃う区間だけ、反対トーンの細い
-         縁取り＋薄い影を効かせる。幅は一番大きい時刻文字を基準に、
-         小さい文字ほど比例して細くする。両端では --ow が 0 になり消える */
-      .time, .date, .tzlabel, .band-city, .band-sub {
-        text-shadow: 0 0 calc(var(--ow) * 3) var(--osh);
-      }
-      .time { -webkit-text-stroke: var(--ow) var(--oc); }
-      .date { -webkit-text-stroke: calc(var(--ow) * 0.30) var(--oc); }
-      .tzlabel { -webkit-text-stroke: calc(var(--ow) * 0.22) var(--oc); }
-      .band-city { -webkit-text-stroke: calc(var(--ow) * 0.36) var(--oc); }
-      .band-sub { -webkit-text-stroke: calc(var(--ow) * 0.26) var(--oc); }
 
       .hairline {
         flex: 0 0 auto;
@@ -574,49 +557,13 @@
         function rgbCss(c) { return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
         function rgbaCss(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
 
-        /* 文字色のカーブは背景より速くする：昼係数 0.28〜0.72 の範囲で
-           夜色→昼色への移行を完了させ、背景と明るさが揃って読めなくなる
-           区間自体を狭める。端点（0 と 1）では従来と完全に同じ色になる */
-        function textFactor(f) { return smooth01((f - 0.28) / 0.44); }
-
-        /* 縁取り：遷移区間でのみ効かせ、強さはコントラストが最も低くなる
-           遷移の中央（昼係数 0.5）で最大、夜・昼の両端では 0 になる。
-           縁の色は、文字が明るい側にいる間はその段の色相の暗色、暗い側に
-           いる間は明色とし、昼係数に連動して連続的に変える。切り替わりは
-           中央の狭い範囲（0.485〜0.515）で速く完了させ、途中で「濃い
-           飽和色」を経由させる：暗色→明色を一直線に補間すると中点で
-           背景と同じ明るさの灰色味になって縁自体が消えるため、中点では
-           濃い色味のまま保ち、明色への移行は後半に寄せる。影は縁と
-           反対のトーン（明→淡い飽和色→暗）で同じ速さで切り替わり、
-           縁の外側にもう1本の境界を作る */
-        var OUTLINE_TOP = [[24, 14, 58], [52, 28, 140], [240, 236, 255]];
-        var OUTLINE_BOTTOM = [[3, 46, 34], [2, 64, 46], [228, 250, 243]];
-        var OUTLINE_SHADOW_TOP = [[240, 236, 255], [200, 180, 255], [24, 14, 58]];
-        var OUTLINE_SHADOW_BOTTOM = [[228, 250, 243], [170, 240, 220], [3, 46, 34]];
-        function path3(stops, p) {
-          return p < 0.5
-            ? mixc(stops[0], stops[1], p * 2)
-            : mixc(stops[1], stops[2], (p - 0.5) * 2);
-        }
-        function applyOutline(h, stops, shadowStops, f) {
-          var s = Math.sin(Math.PI * f); // 0→1→0 の山。両端で必ず 0
-          var unitPx = Math.min(stage.clientWidth, stage.clientHeight) / 100 || 4;
-          var p = smooth01((f - 0.485) / 0.03);
-          h.el.style.setProperty('--ow', (s * 0.5 * unitPx).toFixed(2) + 'px');
-          h.el.style.setProperty('--oc', rgbCss(path3(stops, p)));
-          h.el.style.setProperty('--osh', rgbaCss(path3(shadowStops, p), 0.55 * s));
-        }
-
         /* 各段は独立に、共有要素（センターライン・現在地ボタン・帯・
            トースト）は両段の昼係数の平均に追随させる */
         function applySky() {
           var fT = dayFactor(halfTop), fB = dayFactor(halfBottom);
           var fM = (fT + fB) / 2;
-          var tfT = textFactor(fT), tfB = textFactor(fB);
-          halfTop.el.style.color = rgbCss(mixc(SKY_NIGHT.top, SKY_DAY.top, tfT));
-          halfBottom.el.style.color = rgbCss(mixc(SKY_NIGHT.bottom, SKY_DAY.bottom, tfB));
-          applyOutline(halfTop, OUTLINE_TOP, OUTLINE_SHADOW_TOP, fT);
-          applyOutline(halfBottom, OUTLINE_BOTTOM, OUTLINE_SHADOW_BOTTOM, fB);
+          halfTop.el.style.color = rgbCss(mixc(SKY_NIGHT.top, SKY_DAY.top, fT));
+          halfBottom.el.style.color = rgbCss(mixc(SKY_NIGHT.bottom, SKY_DAY.bottom, fB));
           var line = mixc(SKY_NIGHT.line, SKY_DAY.line, fM);
           stage.style.setProperty('--bg-top', rgbCss(bgAt(fT)));
           stage.style.setProperty('--bg-bottom', rgbCss(bgAt(fB)));
