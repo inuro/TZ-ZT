@@ -296,22 +296,25 @@
       .half.bottom .toast { bottom: 5%; }
       .toast[hidden] { display: none; }
 
-      /* 右下の「i」ボタン：現在地ボタンと同じ配色（塗り --bg-mid、
-         輪と文字はセンターラインと同じ rgba）で昼・夜どちらでも見える。
-         絶対配置はステージの padding box 基準のため、セーフエリア分を
-         オフセットに足して隅から少し内側に置く。段の要素の子ではない
-         ので、押下が下段のドラッグ／ダブルタップ／長押しに伝わらない */
+      /* 「i」ボタン：センターラインの右端に乗り、右端からは少し
+         内側に開ける。現在地ボタンと全く同じ配色（塗り --bg-mid、
+         輪と文字はセンターラインと同じ rgba の --btn-ring／
+         --btn-ink）で昼・夜どちらでも見える。大きさは現在地ボタン
+         の約8割。縦位置は現在地ボタンと全く同じ式でセンターライン
+         に合わせる。段の要素の子ではないので、押下が両段の
+         ドラッグ／ダブルタップ／長押しに伝わらない */
       .info-btn {
         position: absolute;
-        right: calc(10px + env(safe-area-inset-right, 0px));
-        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-        width: clamp(30px, min(7.5cqw, 7.5cqh), 42px);
-        height: clamp(30px, min(7.5cqw, 7.5cqh), 42px);
+        right: calc(min(2.5cqw, 2.5cqh) + env(safe-area-inset-right, 0px));
+        top: calc(50% + (env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / 2);
+        transform: translateY(-50%);
+        width: clamp(32px, min(7.7cqw, 7.7cqh), 51px);
+        height: clamp(32px, min(7.7cqw, 7.7cqh), 51px);
         border-radius: 50%;
-        border: 2px solid var(--btn-ring);
+        border: 3px solid var(--btn-ring);
         background: var(--bg-mid);
         color: var(--btn-ink);
-        font-size: clamp(15px, min(4.2cqw, 4.2cqh), 22px);
+        font-size: clamp(12px, min(3.4cqw, 3.4cqh), 18px);
         font-weight: 700;
         line-height: 1;
         display: grid;
@@ -1437,7 +1440,7 @@
           render();
         });
 
-        /* ---- 右下の「i」ボタンと説明ダイアログ ----
+        /* ---- センターライン右端の「i」ボタンと説明ダイアログ ----
            ボタンは段の要素の外にあるため押下は段へ伝わらないが、
            念のため伝播も止める。ダイアログは表示中は全面を覆い、
            どこかをタップしたら閉じる（閉じるまでは下の要素へ
