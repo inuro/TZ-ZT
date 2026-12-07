@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>タイムゾーン換算</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+        background: #0b0b09;
+        display: grid;
+        place-items: center;
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* 正方形ステージ：Charm の 480×480 では画面いっぱい、
+         スマホ・PC では画面に収まる最大の正方形を中央に置く */
+      .stage {
+        width: min(100vw, 100dvh);
+        height: min(100vw, 100dvh);
+        max-width: 100vw;
+        max-height: 100dvh;
+        container-type: size;
+        background: #171712;
+        color: #f2efe6;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        overflow: hidden;
+        touch-action: none;
+        overscroll-behavior: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+
+      .half {
+        flex: 1 1 0;
+        min-height: 0;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        cursor: grab;
+        touch-action: none;
+        outline: none;
+      }
+      .half:active { cursor: grabbing; }
+      .half:focus-visible { box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
+
+      .half.top { color: #b99cfc; padding-bottom: 6cqw; }    /* 紫系（zipcode の accent-1 #6344F5 を、旧上段アンバーと同程度に読める明るさまで持ち上げた色） */
+      .half.bottom { color: #10c690; padding-top: 6cqw; } /* 緑系（zipcode の accent-2 #0EB58B を、旧下段オリーブと同程度の明るさ・鮮やかさにそろえた色） */
+
+      .content {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2.2cqw;
+        pointer-events: none;
+        will-change: transform;
+      }
+      .date {
+        font-size: 7cqw;
+        font-weight: 600;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: .04em;
+        white-space: nowrap;
+      }
+      .time {
+        font-size: 25cqw;
+        font-weight: 700;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+      }
+      .tzlabel {
+        font-size: 5.2cqw;
+        font-weight: 600;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      .hairline {
+        flex: 0 0 auto;
+        height: 3px;
+        background: rgba(242,239,230,.6);
+        position: relative;
+        z-index: 1;
+      }
+
+      /* センターライン中央の現在地ボタン：ラインと同じ太さ・色の輪で
+         ラインから連なる円を描く */
+      .now-btn {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        width: clamp(40px, 9.6cqw, 64px);
+        height: clamp(40px, 9.6cqw, 64px);
+        border-radius: 50%;
+        border: 3px solid rgba(242,239,230,.6);
+        background: #171712;
+        color: #f2efe6;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        cursor: pointer;
+        touch-action: none;
+        z-index: 5;
+      }
+      .now-btn:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
+      .now-btn svg { width: 44%; height: 44%; display: block; }
+      .now-btn:active { background: #23231b; }
+
+      /* タイムゾーン選択の帯：その段に被さる横帯 */
+      .band {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        height: 52%;
+        background: #26261e;
+        border-top: 3px solid currentColor;
+        border-bottom: 3px solid currentColor;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1.8cqw;
+        cursor: grab;
+        touch-action: none;
+        z-index: 4;
+      }
+      .band:active { cursor: grabbing; }
+      .band[hidden] { display: none; }
+      .band-city {
+        font-size: 9cqw;
+        font-weight: 700;
+        line-height: 1;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+      .band-sub {
+        font-size: 6cqw;
+        font-weight: 600;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        color: #f2efe6;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+
+      /* コピー完了トースト */
+      .toast {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0,0,0,.78);
+        color: #f2efe6;
+        font-size: 4.4cqw;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        padding: 1.6cqw 3.4cqw;
+        border-radius: 999px;
+        white-space: nowrap;
+        pointer-events: none;
+        z-index: 6;
+      }
+      .half.top .toast { top: 5%; }
+      .half.bottom .toast { bottom: 5%; }
+      .toast[hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <main class="stage" id="stage" aria-label="タイムゾーン換算">
+      <section class="half top" id="halfTop" tabindex="0" role="slider" aria-label="上段">
+        <div class="content" id="contentTop">
+          <div class="time" id="timeTop">--:--</div>
+          <div class="date" id="dateTop">----/--/--</div>
+          <div class="tzlabel" id="tzTop">—</div>
+        </div>
+        <div class="band" id="bandTop" hidden>
+          <div class="band-city" id="bandCityTop">—</div>
+          <div class="band-sub" id="bandSubTop">—</div>
+        </div>
+        <div class="toast" id="toastTop" hidden></div>
+      </section>
+
+      <div class="hairline" aria-hidden="true"></div>
+
+      <button class="now-btn" id="nowBtn" type="button" aria-label="現在地の現在時刻に戻す">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M22 2 11 13 2 9.2 22 2Z M22 2 15.2 22 11 13 22 2Z"/>
+        </svg>
+      </button>
+
+      <section class="half bottom" id="halfBottom" tabindex="0" role="slider" aria-label="下段">
+        <div class="content" id="contentBottom">
+          <div class="tzlabel" id="tzBottom">—</div>
+          <div class="date" id="dateBottom">----/--/--</div>
+          <div class="time" id="timeBottom">--:--</div>
+        </div>
+        <div class="band" id="bandBottom" hidden>
+          <div class="band-city" id="bandCityBottom">—</div>
+          <div class="band-sub" id="bandSubBottom">—</div>
+        </div>
+        <div class="toast" id="toastBottom" hidden></div>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        var STEP_MS = 600000;      // 10分
+        var DAY_MS = 86400000;     // 1日
+        var X_PX = 6;              // 横ドラッグ：6px で10分
+        var Y_PX = 12;             // 縦ドラッグ：12px で1日
+        var BAND_PX = 24;          // 帯ドラッグ：24px で1件
+        var LOCK_PX = 10;          // 軸ロックが決まるまでの移動量
+        var HYST_PX = 5;           // ステップ確定のヒステリシス（境界からこのpx進むまで確定しない）
+        var LONG_MS = 550;         // 長押し判定
+        var DECAY = 3.0;           // 慣性の減衰（1/秒）
+        var STOP_STEPS = 30;       // 慣性を続ける最低速度（ステップ/秒）
+
+        /* 経度順（西→東）の候補リスト */
+        var CITIES = [
+          ['Honolulu', 'Pacific/Honolulu'],
+          ['Vancouver', 'America/Vancouver'],
+          ['Los Angeles', 'America/Los_Angeles'],
+          ['Phoenix', 'America/Phoenix'],
+          ['Denver', 'America/Denver'],
+          ['Mexico City', 'America/Mexico_City'],
+          ['Chicago', 'America/Chicago'],
+          ['Toronto', 'America/Toronto'],
+          ['New York', 'America/New_York'],
+          ['Lima', 'America/Lima'],
+          ['Santiago', 'America/Santiago'],
+          ['Buenos Aires', 'America/Argentina/Buenos_Aires'],
+          ['São Paulo', 'America/Sao_Paulo'],
+          ['Reykjavik', 'Atlantic/Reykjavik'],
+          ['London', 'Europe/London'],
+          ['Paris', 'Europe/Paris'],
+          ['Berlin', 'Europe/Berlin'],
+          ['Johannesburg', 'Africa/Johannesburg'],
+          ['Istanbul', 'Europe/Istanbul'],
+          ['Cairo', 'Africa/Cairo'],
+          ['Moscow', 'Europe/Moscow'],
+          ['Tehran', 'Asia/Tehran'],
+          ['Dubai', 'Asia/Dubai'],
+          ['Karachi', 'Asia/Karachi'],
+          ['Kolkata', 'Asia/Kolkata'],
+          ['Dhaka', 'Asia/Dhaka'],
+          ['Bangkok', 'Asia/Bangkok'],
+          ['Singapore', 'Asia/Singapore'],
+          ['Jakarta', 'Asia/Jakarta'],
+          ['Hong Kong', 'Asia/Hong_Kong'],
+          ['Perth', 'Australia/Perth'],
+          ['Taipei', 'Asia/Taipei'],
+          ['Seoul', 'Asia/Seoul'],
+          ['Tokyo', 'Asia/Tokyo'],
+          ['Sydney', 'Australia/Sydney'],
+          ['Auckland', 'Pacific/Auckland']
+        ];
+
+        /* 状態は1つの瞬間だけ。10分グリッドにスナップして保持する */
+        var instant = Math.floor(Date.now() / STEP_MS) * STEP_MS;
+
+        var stage = document.getElementById('stage');
+
+        function makeHalf(prefix, tz) {
+          return {
+            tz: tz,
+            el: document.getElementById('half' + prefix),
+            content: document.getElementById('content' + prefix),
+            dateEl: document.getElementById('date' + prefix),
+            timeEl: document.getElementById('time' + prefix),
+            tzEl: document.getElementById('tz' + prefix),
+            band: document.getElementById('band' + prefix),
+            bandCity: document.getElementById('bandCity' + prefix),
+            bandSub: document.getElementById('bandSub' + prefix),
+            toast: document.getElementById('toast' + prefix),
+            lastTapAt: 0,
+            copyText: '',
+            toastTimer: null
+          };
+        }
+        /* デフォルト：上段＝現在地、下段＝JST。
+           現在地が JST の場合は上段を Los Angeles（PST/PDT）にする */
+        var localTz = null;
+        try { localTz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (err) {}
+        var topTz = (localTz && localTz !== 'Asia/Tokyo') ? localTz : 'America/Los_Angeles';
+        var halfTop = makeHalf('Top', topTz);
+        var halfBottom = makeHalf('Bottom', 'Asia/Tokyo');
+        var HALVES = [halfTop, halfBottom];
+
+        /* ---- Intl フォーマッタ（タイムゾーンごとにキャッシュ） ---- */
+        var fmtCache = {};
+        function fmts(tz) {
+          if (fmtCache[tz]) return fmtCache[tz];
+          var f = {
+            main: new Intl.DateTimeFormat('en-US', {
+              timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+              hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+            }),
+            wall: new Intl.DateTimeFormat('en-US', {
+              timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+              hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+            }),
+            abbr: new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' })
+          };
+          fmtCache[tz] = f;
+          return f;
+        }
+        function partsOf(fmt, ms) {
+          var o = {};
+          var arr = fmt.formatToParts(new Date(ms));
+          for (var i = 0; i < arr.length; i++) o[arr[i].type] = arr[i].value;
+          return o;
+        }
+        /* Intl の short 名が「GMT+9」のような汎用表記に落ちる環境向けの
+           フォールバック表（[標準時, 夏時間]）。通常環境では Intl の値を優先する */
+        var ABBR_FALLBACK = {
+          'Pacific/Honolulu': ['HST', null],
+          'America/Vancouver': ['PST', 'PDT'],
+          'America/Los_Angeles': ['PST', 'PDT'],
+          'America/Phoenix': ['MST', null],
+          'America/Denver': ['MST', 'MDT'],
+          'America/Mexico_City': ['CST', null],
+          'America/Chicago': ['CST', 'CDT'],
+          'America/Toronto': ['EST', 'EDT'],
+          'America/New_York': ['EST', 'EDT'],
+          'America/Lima': ['PET', null],
+          'America/Santiago': ['CLT', 'CLST'],
+          'America/Argentina/Buenos_Aires': ['ART', null],
+          'America/Sao_Paulo': ['BRT', null],
+          'Atlantic/Reykjavik': ['GMT', null],
+          'Europe/London': ['GMT', 'BST'],
+          'Europe/Paris': ['CET', 'CEST'],
+          'Europe/Berlin': ['CET', 'CEST'],
+          'Africa/Johannesburg': ['SAST', null],
+          'Europe/Istanbul': ['TRT', null],
+          'Africa/Cairo': ['EET', 'EEST'],
+          'Europe/Moscow': ['MSK', null],
+          'Asia/Tehran': ['IRST', null],
+          'Asia/Dubai': ['GST', null],
+          'Asia/Karachi': ['PKT', null],
+          'Asia/Kolkata': ['IST', null],
+          'Asia/Dhaka': ['BST', null],
+          'Asia/Bangkok': ['ICT', null],
+          'Asia/Singapore': ['SGT', null],
+          'Asia/Jakarta': ['WIB', null],
+          'Asia/Hong_Kong': ['HKT', null],
+          'Australia/Perth': ['AWST', null],
+          'Asia/Taipei': ['CST', null],
+          'Asia/Seoul': ['KST', null],
+          'Asia/Tokyo': ['JST', null],
+          'Australia/Sydney': ['AEST', 'AEDT'],
+          'Pacific/Auckland': ['NZST', 'NZDT']
+        };
+        function offsetMs(tz, ms) {
+          var p = partsOf(fmts(tz).wall, ms);
+          var asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+          return asUTC - Math.floor(ms / 1000) * 1000;
+        }
+        function isDst(tz, ms) {
+          var year = new Date(ms).getUTCFullYear();
+          var jan = offsetMs(tz, Date.UTC(year, 0, 15));
+          var jul = offsetMs(tz, Date.UTC(year, 6, 15));
+          if (jan === jul) return false;
+          return offsetMs(tz, ms) === Math.max(jan, jul);
+        }
+        function abbrOf(tz, ms) {
+          var arr = fmts(tz).abbr.formatToParts(new Date(ms));
+          var v = '';
+          for (var i = 0; i < arr.length; i++) {
+            if (arr[i].type === 'timeZoneName') { v = arr[i].value; break; }
+          }
+          // 「GMT」「GMT+9」等の汎用表記しか得られない環境では表で補う
+          if (/^GMT([+-].*)?$/.test(v) && ABBR_FALLBACK[tz]) {
+            var pair = ABBR_FALLBACK[tz];
+            if (pair[1] && isDst(tz, ms)) return pair[1];
+            return pair[0];
+          }
+          return v;
+        }
+        function cityName(tz) {
+          for (var i = 0; i < CITIES.length; i++) {
+            if (CITIES[i][1] === tz) return CITIES[i][0];
+          }
+          var seg = tz.split('/').pop().replace(/_/g, ' ');
+          return seg;
+        }
+        function pad2(n) { return (n < 10 ? '0' : '') + n; }
+        function offsetStr(tz, ms) {
+          var p = partsOf(fmts(tz).wall, ms);
+          var asUTC = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+          var off = asUTC - Math.floor(ms / 1000) * 1000;
+          var sign = off < 0 ? '-' : '+';
+          var mins = Math.round(Math.abs(off) / 60000);
+          return 'UTC' + sign + pad2(Math.floor(mins / 60)) + ':' + pad2(mins % 60);
+        }
+
+        /* 文字数が増えたらフォントを縮める（温度換算と同じ考え方）。
+           文字数だけでは実際の幅を測れないので、描画後にテキスト幅を実測し、
+           ステージ幅に収まらなければさらに縮める（最小3.0cqwで下げ止まり） */
+        function fit(el, str, base, refLen) {
+          var len = str.length;
+          var size = len <= refLen ? base : Math.max(3.0, base * refLen / len);
+          el.style.fontSize = size + 'cqw';
+          var avail = stage.clientWidth * 0.96;
+          var w = el.scrollWidth;
+          if (avail > 0 && w > avail) {
+            size = Math.max(3.0, size * avail / w);
+            el.style.fontSize = size + 'cqw';
+          }
+        }
+
+        /* 選択帯の都市名（グループ化で長くなる）は、1行で収まらなければ
+           2行まで折り返し、それでも高さが2行を超える場合はさらに縮める */
+        function fitBandCity(el, str) {
+          el.style.whiteSpace = 'nowrap';
+          el.style.textAlign = '';
+          fit(el, str, 9, 13);
+          if (el.scrollWidth <= stage.clientWidth * 0.96) return;
+          el.style.whiteSpace = 'normal';
+          el.style.textAlign = 'center';
+          var cqwPx = stage.clientWidth / 100;
+          var size = parseFloat(el.style.fontSize) || 9;
+          var guard = 0;
+          while (guard++ < 40 && size > 3.0 && el.scrollHeight > size * 2.15 * cqwPx) {
+            size -= 0.2;
+            el.style.fontSize = size + 'cqw';
+          }
+        }
+
+        /* メイン画面のTZ表示：同じUTCオフセットのゾーンを略称ごとの
+           グループに分け、「略称 (都市, 都市)」をカンマで並べる。
+           自分のグループを先頭に、他は経度順。
+           例：Tokyo の段 →「JST (Tokyo), KST (Seoul)」 */
+        function mainLabel(tz, ab) {
+          var off = offsetMs(tz, instant);
+          var ownNames = [cityName(tz)];
+          var groups = [];
+          var byAbbr = {};
+          for (var i = 0; i < CITIES.length; i++) {
+            var ctz = CITIES[i][1];
+            if (offsetMs(ctz, instant) !== off) continue;
+            var a = abbrOf(ctz, instant);
+            if (a === ab) {
+              if (ctz !== tz) ownNames.push(CITIES[i][0]);
+            } else {
+              var g = byAbbr[a];
+              if (!g) { g = { abbr: a, names: [] }; byAbbr[a] = g; groups.push(g); }
+              g.names.push(CITIES[i][0]);
+            }
+          }
+          var parts = [ab + ' (' + ownNames.join(', ') + ')'];
+          for (var j = 0; j < groups.length; j++) {
+            parts.push(groups[j].abbr + ' (' + groups[j].names.join(', ') + ')');
+          }
+          return parts.join(', ');
+        }
+
+        function renderHalf(h) {
+          var p = partsOf(fmts(h.tz).main, instant);
+          var date = p.year + '/' + p.month + '/' + p.day;
+          var time = p.hour + ':' + p.minute;
+          var ab = abbrOf(h.tz, instant);
+          var label = mainLabel(h.tz, ab);
+          h.dateEl.textContent = date;
+          h.timeEl.textContent = time;
+          h.tzEl.textContent = label;
+          fit(h.tzEl, label, 5.2, 24);
+          h.copyText = date + ' ' + time + ' (' + ab + ')';
+          h.el.setAttribute('aria-valuetext', h.copyText);
+          if (sel && sel.half === h) renderBand();
+        }
+        function render() { renderHalf(halfTop); renderHalf(halfBottom); }
+
+        function setInstant(ms) {
+          var next = Math.round(ms / STEP_MS) * STEP_MS;
+          if (next !== instant) { instant = next; render(); }
+        }
+
+        /* ---- 慣性（温度換算と同じ方式） ----
+           離した瞬間の速度で滑り続け、指数関数的に減速。
+           滑走中もステップグリッドで離散的に進む。触れ直すと即停止。 */
+        var momId = null, momAcc = 0, momVel = 0, momStep = STEP_MS, momAnchor = 0;
+
+        function stopMomentum() {
+          if (momId !== null) { cancelAnimationFrame(momId); momId = null; }
+          momVel = 0;
+        }
+        /* ---- タイムゾーン選択（帯） ---- */
+        var sel = null; // { half, idx } idx=-1 は候補外（ローカルTZ等）
+        var selClosedAt = -1;
+
+        function indexOfTz(tz) {
+          for (var i = 0; i < CITIES.length; i++) if (CITIES[i][1] === tz) return i;
+          return -1;
+        }
+        /* 帯の停車単位は「表示中の瞬間のUTCオフセットが同じ都市群」で、
+           メイン表示のまとめ方と一致させる。帯の表示もメイン表示と同じ
+           組み立て（略称ごとの小グループを括弧で並べる）にする。
+           停車順は経度順ではなく、表示中の瞬間におけるUTCオフセットの
+           数値の昇順（-10:00 → … → +13:00）。経度順のままでは
+           Phoenix（夏時間なし）等で数値が前後するため */
+        function buildGroups() {
+          var starts = [];
+          var seen = {};
+          for (var i = 0; i < CITIES.length; i++) {
+            var off = offsetMs(CITIES[i][1], instant);
+            if (!seen[off]) { seen[off] = true; starts.push(i); }
+          }
+          starts.sort(function (a, b) {
+            return offsetMs(CITIES[a][1], instant) - offsetMs(CITIES[b][1], instant);
+          });
+          return starts;
+        }
+        /* 候補 idx が指すゾーンを含むオフセットグループの先頭（その
+           オフセットが経度順で最初に現れる候補）の index */
+        function groupStart(idx) {
+          if (idx < 0) return -1;
+          var off = offsetMs(CITIES[idx][1], instant);
+          for (var i = 0; i < CITIES.length; i++) {
+            if (offsetMs(CITIES[i][1], instant) === off) return i;
+          }
+          return idx;
+        }
+        /* グループへの停車。代表ゾーンは、現在のゾーンがそのグループ
+           （同じオフセット）の中にあれば維持し、無い場合のみグループ
+           先頭の都市にする。メイン表示の並びがカルーセルの往復で
+           入れ替わらないようにするため */
+        function arriveGroup(h, gs) {
+          if (!sel || gs === sel.idx) return;
+          sel.idx = gs;
+          var gtz = CITIES[gs][1];
+          if (offsetMs(h.tz, instant) !== offsetMs(gtz, instant)) h.tz = gtz;
+          render();
+        }
+        function stepGroup(h, dir) {
+          if (!sel) return;
+          var groups = buildGroups();
+          var pos = groups.indexOf(sel.idx);
+          if (pos < 0) pos = 0;
+          var n = groups.length;
+          arriveGroup(h, groups[((pos + dir) % n + n) % n]);
+        }
+        function renderBand() {
+          if (!sel) return;
+          var tz = sel.half.tz;
+          var label = mainLabel(tz, abbrOf(tz, instant));
+          sel.half.bandCity.textContent = label;
+          sel.half.bandSub.textContent = offsetStr(tz, instant);
+          fitBandCity(sel.half.bandCity, label);
+        }
+        function openSel(h) {
+          closeSel();
+          stopMomentum();
+          var idx = indexOfTz(h.tz);
+          sel = { half: h, idx: idx >= 0 ? groupStart(idx) : idx };
+          h.band.hidden = false;
+          renderBand();
+        }
+        function closeSel() {
+          if (!sel) return;
+          stopBandMomentum();
+          sel.half.band.hidden = true;
+          sel = null;
+          selClosedAt = performance.now();
+        }
+
+        /* ---- 帯の慣性（本体ドラッグと同じ方式） ----
+           離した瞬間の速度（グループ/秒）で滑り続け、減衰 3.0/s で
+           指数関数的に減速する。停車はグループ単位で離散的に進み、
+           ステップ確定にはヒステリシスを持たせて境界の往復を防ぐ。
+           帯に触れ直すと即停止する */
+        var BAND_STOP_STEPS = 1.0; // 慣性を続ける最低速度（グループ/秒）
+        var bandMomId = null;
+
+        function stopBandMomentum() {
+          if (bandMomId !== null) { cancelAnimationFrame(bandMomId); bandMomId = null; }
+        }
+        function startBandMomentum(h, velSteps) {
+          stopBandMomentum();
+          var pos = 0, applied = 0, vel = velSteps;
+          var hyst = 0.5 + HYST_PX / BAND_PX; // ステップ確定のヒステリシス（グループ数換算）
+          var last = performance.now();
+          function frame(now) {
+            if (!sel || sel.half !== h) { bandMomId = null; return; }
+            var dt = Math.min(0.05, (now - last) / 1000);
+            last = now;
+            pos += vel * dt;
+            vel *= Math.exp(-DECAY * dt);
+            if (pos - applied >= hyst) {
+              var adv = Math.floor(pos - applied - hyst) + 1;
+              applied += adv;
+              for (var i = 0; i < adv; i++) stepGroup(h, 1);
+            } else if (applied - pos >= hyst) {
+              var back = Math.floor(applied - pos - hyst) + 1;
+              applied -= back;
+              for (var j = 0; j < back; j++) stepGroup(h, -1);
+            }
+            if (Math.abs(vel) >= BAND_STOP_STEPS) {
+              bandMomId = requestAnimationFrame(frame);
+            } else {
+              bandMomId = null;
+            }
+          }
+          bandMomId = requestAnimationFrame(frame);
+        }
+
+        function attachBand(h) {
+          var dragging = false, startX = 0, downAt = 0, lastDx = 0;
+          var dragGroups = null; // ドラッグ開始時点のグループ一覧（スナップショット）
+          var startPos = -1;     // スナップショット内での開始位置（-1＝候補外ゾーン）
+          var appliedSteps = 0;  // ヒステリシス付きで確定済みのステップ数
+          var samples = []; // {t, x} 慣性の速度計算用
+
+          h.band.addEventListener('pointerdown', function (e) {
+            if (!sel || sel.half !== h) return;
+            stopBandMomentum(); // 触れ直したら帯の慣性は即座に止まる
+            dragging = true;
+            startX = e.clientX;
+            lastDx = 0;
+            appliedSteps = 0;
+            // グループ一覧と開始位置はここで固定する。ドラッグ中に
+            // 再構築・再設定すると、選択の変化が次のステップ計算の
+            // 原点へ跳ね返るフィードバックで移動量が倍々に効いてしまう
+            dragGroups = buildGroups();
+            startPos = sel.idx >= 0 ? dragGroups.indexOf(sel.idx) : -1;
+            downAt = performance.now();
+            samples = [{ t: downAt, x: startX }];
+            try { h.band.setPointerCapture(e.pointerId); } catch (err) {}
+            e.preventDefault();
+            e.stopPropagation();
+          });
+          h.band.addEventListener('pointermove', function (e) {
+            if (!dragging || !sel || !dragGroups) return;
+            var dx = e.clientX - startX;
+            lastDx = dx;
+            samples.push({ t: performance.now(), x: e.clientX });
+            if (samples.length > 24) samples.shift();
+            /* 行き先は「スナップショット内の開始位置＋開始点からの
+               総移動量」だけで決める。1ステップ＝BAND_PX、確定には
+               本体ドラッグと同じヒステリシスを持たせ、移動量に
+               厳密に比例させる（隣を飛ばす跳び方は構造的に起きない） */
+            var rawSteps = -dx / BAND_PX; // 左へ引くと次のグループ（東）へ
+            var hyst = HYST_PX / BAND_PX;
+            var target = rawSteps - appliedSteps >= 0.5 + hyst
+              ? appliedSteps + Math.floor(rawSteps - appliedSteps - hyst) + 1
+              : rawSteps - appliedSteps <= -0.5 - hyst
+                ? appliedSteps - Math.floor(appliedSteps - rawSteps - hyst) - 1
+                : appliedSteps;
+            if (target === appliedSteps) return;
+            appliedSteps = target;
+            var ng = dragGroups.length, pos;
+            if (startPos < 0) {
+              // 候補外のゾーン（ローカルTZ等）から：端のグループから数える
+              pos = appliedSteps > 0 ? (appliedSteps - 1) % ng : ((appliedSteps % ng) + ng) % ng;
+            } else {
+              pos = ((startPos + appliedSteps) % ng + ng) % ng;
+            }
+            arriveGroup(h, dragGroups[pos]);
+          });
+          function end() {
+            if (!dragging) return;
+            dragging = false;
+            dragGroups = null;
+            // 帯のタップで閉じる（その時点の候補が確定）
+            if (Math.abs(lastDx) < 8 && performance.now() - downAt < 500) { closeSel(); return; }
+            // 直近120msのサンプルから速度（グループ/秒）を出して慣性を始める。
+            // ゆっくりしたスワイプは閾値未満で滑走せず、指に追随したまま止まる
+            var now = performance.now();
+            var win = samples.filter(function (s) { return s.t >= now - 120; });
+            if (win.length >= 2) {
+              var first = win[0], lastS = win[win.length - 1];
+              var dt = (lastS.t - first.t) / 1000;
+              if (dt > 0.01) {
+                var vSteps = -(lastS.x - first.x) / dt / BAND_PX;
+                if (Math.abs(vSteps) >= BAND_STOP_STEPS) startBandMomentum(h, vSteps);
+              }
+            }
+            samples = [];
+          }
+          h.band.addEventListener('pointerup', end);
+          h.band.addEventListener('pointercancel', end);
+        }
+        attachBand(halfTop);
+        attachBand(halfBottom);
+
+        /* 選択中、帯の外のタップで閉じる。そのジェスチャ自体は消費する */
+        stage.addEventListener('pointerdown', function (e) {
+          if (!sel) return;
+          if (sel.half.band.contains(e.target)) return;
+          closeSel();
+        }, true);
+
+        /* ---- コピー＆トースト ---- */
+        function showToast(h) {
+          h.toast.textContent = h.copyText;
+          h.toast.hidden = false;
+          if (h.toastTimer) clearTimeout(h.toastTimer);
+          h.toastTimer = setTimeout(function () { h.toast.hidden = true; }, 1200);
+        }
+        function copyHalf(h) {
+          var text = h.copyText;
+          function fallback() {
+            try {
+              var ta = document.createElement('textarea');
+              ta.value = text;
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta);
+            } catch (err) {}
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).catch(fallback);
+          } else {
+            fallback();
+          }
+          showToast(h);
+        }
+
+        /* ---- ドラッグ（どちらの段でも同じ瞬間が動く） ---- */
+        function attachDrag(h) {
+          var dragging = false;
+          var startX = 0, startY = 0, startMs = 0, downAt = 0;
+          var axis = null;          // 'x' | 'y'
+          var samples = [];         // {t, pos}
+          var lastRaw = 0;          // スナップ前の連続値（ms）
+          var appliedSteps = 0;     // ヒステリシス付きで確定済みのステップ数
+          var longTimer = null, longFired = false, maxDist = 0;
+
+          function axisPos(dx, dy) { return axis === 'x' ? dx : -dy; } // 上方向を正
+          function stepMs() { return axis === 'x' ? STEP_MS : DAY_MS; }
+          function msPerPx() { return axis === 'x' ? STEP_MS / X_PX : DAY_MS / Y_PX; }
+
+          function cancelLong() { if (longTimer) { clearTimeout(longTimer); longTimer = null; } }
+
+          h.el.addEventListener('pointerdown', function (e) {
+            stopMomentum(); // 触れ直したら慣性は即座に止まる
+            // 帯の外タップで選択を閉じた直後のジェスチャは消費する
+            if (performance.now() - selClosedAt < 50) { dragging = false; return; }
+            dragging = true;
+            longFired = false;
+            maxDist = 0;
+            axis = null;
+            samples = [];
+            appliedSteps = 0;
+            startX = e.clientX;
+            startY = e.clientY;
+            startMs = instant;
+            lastRaw = instant;
+            downAt = performance.now();
+            longTimer = setTimeout(function () {
+              longTimer = null;
+              if (!dragging || maxDist > LOCK_PX) return;
+              longFired = true;   // 長押し成立：ドラッグはキャンセル
+              axis = null;
+              samples = [];
+              h.content.style.transform = '';
+              copyHalf(h);
+            }, LONG_MS);
+            try { h.el.setPointerCapture(e.pointerId); } catch (err) {}
+            e.preventDefault();
+          });
+
+          h.el.addEventListener('pointermove', function (e) {
+            if (!dragging || longFired) return;
+            var dx = e.clientX - startX;
+            var dy = e.clientY - startY;
+            var dist = Math.max(Math.abs(dx), Math.abs(dy));
+            if (dist > maxDist) maxDist = dist;
+            if (maxDist > LOCK_PX) cancelLong();
+
+            if (!axis) {
+              if (dist < LOCK_PX) return;
+              axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+            }
+
+            var pos = axisPos(dx, dy);
+            lastRaw = startMs + pos * msPerPx();
+
+            /* ステップ確定にはヒステリシスを持たせる：境界を越えてから
+               HYST_PX 進まないと確定せず、逆方向も同じだけ戻らないと戻らない。
+               境界付近で指が微振動しても値が前後しない（震え対策の核） */
+            var step = stepMs();
+            var pxPerStep = step / msPerPx();
+            var rawSteps = (lastRaw - startMs) / step;
+            var target = rawSteps - appliedSteps >= 0.5 + HYST_PX / pxPerStep
+              ? appliedSteps + Math.floor(rawSteps - appliedSteps - HYST_PX / pxPerStep) + 1
+              : rawSteps - appliedSteps <= -0.5 - HYST_PX / pxPerStep
+                ? appliedSteps - Math.floor(appliedSteps - rawSteps - HYST_PX / pxPerStep) - 1
+                : appliedSteps;
+            if (target !== appliedSteps) {
+              appliedSteps = target;
+              setInstant(startMs + appliedSteps * step);
+            }
+
+            samples.push({ t: performance.now(), pos: pos });
+            if (samples.length > 24) samples.shift();
+
+            /* 端数の追随は横（時刻）だけ。縦（日付）は値の離散変化以外で
+               表示を一切動かさない：境界付近でスナップが前後するたびに
+               全体が小刻みに上下する震えの原因になるため */
+            if (axis === 'x') {
+              var snappedPx = (instant - startMs) / msPerPx();
+              var rest = (pos - snappedPx) * 0.25;
+              h.content.style.transform = 'translateX(' + rest + 'px)';
+            } else {
+              h.content.style.transform = '';
+            }
+            e.preventDefault();
+          });
+
+          function end() {
+            cancelLong();
+            if (!dragging) return;
+            dragging = false;
+            h.content.style.transform = '';
+            if (longFired) { longFired = false; return; }
+            var now = performance.now();
+
+            // ほとんど動かず短時間で離れたらタップ：350ms以内の2回目で選択UI
+            if (!axis && now - downAt < 300) {
+              if (now - h.lastTapAt < 350) {
+                h.lastTapAt = 0;
+                openSel(h);
+              } else {
+                h.lastTapAt = now;
+              }
+              return;
+            }
+            if (!axis) return;
+
+            // 直近120msのサンプルから速度（px/秒）を出す。
+            // 慣性は確定済みステップを起点に始める（未確定の端数を持ち込まない）
+            var win = samples.filter(function (s) { return s.t >= now - 120; });
+            if (win.length >= 2) {
+              var first = win[0], lastS = win[win.length - 1];
+              var dt = (lastS.t - first.t) / 1000;
+              if (dt > 0.01) {
+                var vPx = (lastS.pos - first.pos) / dt;
+                var vMs = vPx * msPerPx();
+                if (Math.abs(vMs) >= STOP_STEPS * stepMs()) {
+                  var anchor = startMs + appliedSteps * stepMs();
+                  startMomentumFrom(vMs, stepMs(), anchor, anchor);
+                }
+              }
+            }
+            axis = null;
+            samples = [];
+          }
+          h.el.addEventListener('pointerup', end);
+          h.el.addEventListener('pointercancel', end);
+
+          h.el.addEventListener('keydown', function (e) {
+            stopMomentum();
+            if (e.key === 'ArrowRight') { setInstant(instant + STEP_MS); e.preventDefault(); }
+            else if (e.key === 'ArrowLeft') { setInstant(instant - STEP_MS); e.preventDefault(); }
+            else if (e.key === 'ArrowUp') { setInstant(instant + DAY_MS); e.preventDefault(); }
+            else if (e.key === 'ArrowDown') { setInstant(instant - DAY_MS); e.preventDefault(); }
+            else if (e.key === 'Escape' && sel) { closeSel(); e.preventDefault(); }
+          });
+        }
+
+        /* 慣性開始：アンカー（ステップの基準点）を指定できる版。
+           滑走中のステップ確定にもヒステリシスを持たせ、境界付近での
+           断続的な前後（震え）を防ぐ。閾値未満の速度では滑走しない */
+        function startMomentumFrom(velMs, step, anchor, acc) {
+          stopMomentum();
+          momAcc = acc;
+          momAnchor = anchor;
+          momStep = step;
+          momVel = velMs;
+          var momSteps = Math.round((acc - anchor) / step);
+          var msPerPxM = step === DAY_MS ? DAY_MS / Y_PX : STEP_MS / X_PX;
+          var hystSteps = HYST_PX * msPerPxM / step; // HYST_PX 分をステップ数に換算
+          var last = performance.now();
+          function frame(now) {
+            var dt = Math.min(0.05, (now - last) / 1000);
+            last = now;
+            momAcc += momVel * dt;
+            momVel *= Math.exp(-DECAY * dt);
+            var rawSteps = (momAcc - momAnchor) / momStep;
+            if (rawSteps - momSteps >= 0.5 + hystSteps) {
+              momSteps += Math.floor(rawSteps - momSteps - hystSteps) + 1;
+              setInstant(momAnchor + momSteps * momStep);
+            } else if (rawSteps - momSteps <= -0.5 - hystSteps) {
+              momSteps -= Math.floor(momSteps - rawSteps - hystSteps) + 1;
+              setInstant(momAnchor + momSteps * momStep);
+            }
+            if (Math.abs(momVel) >= STOP_STEPS * momStep) {
+              momId = requestAnimationFrame(frame);
+            } else {
+              momId = null;
+              momVel = 0;
+            }
+          }
+          momId = requestAnimationFrame(frame);
+        }
+
+        attachDrag(halfTop);
+        attachDrag(halfBottom);
+
+        /* ---- 中央の現在地ボタン ---- */
+        document.getElementById('nowBtn').addEventListener('click', function () {
+          stopMomentum();
+          closeSel();
+          instant = Math.floor(Date.now() / STEP_MS) * STEP_MS;
+          var local = null;
+          try { local = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (err) {}
+          if (local && halfTop.tz !== local && halfBottom.tz !== local) {
+            halfTop.tz = local;
+          }
+          render();
+        });
+
+        render();
+      })();
+    </script>
+  </body>
+</html>
