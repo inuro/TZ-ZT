@@ -57,6 +57,13 @@
         --bg-mid: #171712;
         --line: #f2efe6;
         --line-60: rgba(242,239,230,.6);
+        /* 現在地ボタンの色。塗り（--bg-mid）は上下どちらかの地の色
+           そのもの（平均のような第三の色は使わない）で、JS が矢印との
+           コントラストが大きい方の地を選んで入れる。矢印と枠は
+           センターラインと同一の色・不透明度（--line-60 と同じ rgba 値）を
+           JS が入れ、矢印・枠・横線の実効色が揃うようにする */
+        --btn-ink: rgba(242,239,230,.6);
+        --btn-ring: rgba(242,239,230,.6);
         --band-bg: #26261e;
         --toast-bg: rgba(0,0,0,.78);
         --toast-ink: #f2efe6;
@@ -84,6 +91,12 @@
         cursor: grab;
         touch-action: none;
         outline: none;
+        /* ハロー（ぼかし）用の変数（JS が太陽遷移の区間だけ値を入れる。
+           夜・昼の両端では強さ 0・透明で、従来の見た目のまま） */
+        --hs: 0;
+        --h1: rgba(0, 0, 0, 0);
+        --h2: rgba(0, 0, 0, 0);
+        --h3: rgba(0, 0, 0, 0);
       }
       .half:active { cursor: grabbing; }
       .half:focus-visible { box-shadow: inset 0 0 0 2px var(--line-60); }
@@ -91,14 +104,60 @@
       .half.top { color: #b99cfc; background: var(--bg-top); padding-bottom: min(6cqw, 6cqh); }    /* 紫系（zipcode の accent-1 #6344F5 を、旧上段アンバーと同程度に読める明るさまで持ち上げた色）。色は JS が太陽係数で上書きする */
       .half.bottom { color: #10c690; background: var(--bg-bottom); padding-top: min(6cqw, 6cqh); } /* 緑系（zipcode の accent-2 #0EB58B を、旧下段オリーブと同程度の明るさ・鮮やかさにそろえた色）。同上 */
 
+      /* 正方形（Charm）の表示だけ：カード表示のビネットで画面上端が
+         暗くなるため、上下段の外側パディングを少し増やして内容全体を
+         縦中央側へ寄せる。アスペクト比がほぼ 1 のときだけ効き、
+         縦長・横長（スマホ等）では従来と等価 */
+      @media (min-aspect-ratio: 9/10) and (max-aspect-ratio: 10/9) {
+        .half.top { padding-top: min(3cqw, 3cqh); }
+        .half.bottom { padding-bottom: min(3cqw, 3cqh); }
+      }
+
       .content {
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: min(2.2cqw, 2.2cqh);
+        /* 行間は一律 gap でなく日付行のマージンで決める。
+           line-height:1 でもフォント内部の余白（数字グリフの上下に
+           残る空き）が残るため、日付行に負マージンを掛けて内部余白を
+           相殺する。引き量はセンターラインを跨いだ鏡像ペアで同値に
+           する（線対称の原則。詳細は下の .date のコメント）。
+           ただしグリフ同士は絶対に重ねない：各境界で数pxの正の
+           余白が残る引き量に収めてある。内部余白はフォント依存
+           なので、隙間の絶対値は表示環境のフォントで多少前後する。
+           負値では min() が絶対値の大きい方を選んでしまうため、
+           小さい方の寸法基準にするには max() を使う。
+           全アスペクト共通（正方形・縦長・横長） */
+        gap: 0;
         pointer-events: none;
         will-change: transform;
+      }
+      /* 配置の原則：時刻・日付・タイムゾーンのボックス配置は
+         センターラインを跨いで線対称にする。間隔パラメータは
+         鏡像ペアで必ず同値にする：
+         - 時刻側（日付↔時刻）：上段の margin-top と下段の
+           margin-bottom を同値（1.7。JS の GAP_TIME 拡大に合わせ、
+           旧値 -2.9 から 4.6 単位戻してある）
+         - タイムゾーン側（日付↔タイムゾーン）：上段の margin-bottom
+           と下段の margin-top を同値（-0.3）
+         これで中央線↔タイムゾーン、タイムゾーン↔日付、日付↔時刻の
+         各間隔が上下で鏡像に一致する。
+         ただしこれはボックス（行ボックス）基準の値で、実際の
+         グリフ（インク）の縦位置はフォントのメトリクス次第で
+         ボックスの縁とずれる。そのため描画時に JS がインク領域を
+         実測し、インク同士の間隔が鏡像ペアで同値の目標値になる
+         ようマージンを px で上書きする（layoutInkGaps）。
+         ここの CSS 値は、実測できない環境向けの線対称な
+         フォールバックとして残す */
+      .half.top .date {
+        margin-top: min(1.7cqw, 1.7cqh);
+        margin-bottom: max(-0.3cqw, -0.3cqh);
+      }
+      /* 下段（タイムゾーン／日付／時刻の鏡像）：上段と鏡像ペアで同値 */
+      .half.bottom .date {
+        margin-top: max(-0.3cqw, -0.3cqh);
+        margin-bottom: min(1.7cqw, 1.7cqh);
       }
       .date {
         font-size: min(7cqw, 7cqh);
@@ -124,6 +183,17 @@
         white-space: nowrap;
       }
 
+      /* 遷移の中間で背景と文字の明るさが揃う区間だけ、反対トーンの
+         柔らかいブラー（ハロー）を文字の周囲ににじませる。硬い縁取りは
+         使わない。ぼかし半径は em 単位なので文字サイズに比例し、
+         強さ --hs は遷移の中央で最大、両端では 0 になって完全に消える */
+      .time, .date, .tzlabel, .band-city, .band-sub {
+        text-shadow:
+          0 0 calc(var(--hs) * 0.045em) var(--h1),
+          0 0 calc(var(--hs) * 0.105em) var(--h2),
+          0 0 calc(var(--hs) * 0.21em) var(--h3);
+      }
+
       .hairline {
         flex: 0 0 auto;
         height: 3px;
@@ -145,9 +215,9 @@
         width: clamp(40px, min(9.6cqw, 9.6cqh), 64px);
         height: clamp(40px, min(9.6cqw, 9.6cqh), 64px);
         border-radius: 50%;
-        border: 3px solid var(--line-60);
+        border: 3px solid var(--btn-ring);
         background: var(--bg-mid);
-        color: var(--line);
+        color: var(--btn-ink);
         display: grid;
         place-items: center;
         padding: 0;
@@ -260,7 +330,7 @@
       (function () {
         var STEP_MS = 600000;      // 10分
         var DAY_MS = 86400000;     // 1日
-        var X_PX = 6;              // 横ドラッグ：6px で10分
+        var X_PX = 8;              // 横ドラッグ：8px で10分
         var Y_PX = 12;             // 縦ドラッグ：12px で1日
         var BAND_PX = 24;          // 帯ドラッグ：24px で1件
         var LOCK_PX = 10;          // 軸ロックが決まるまでの移動量
@@ -489,8 +559,8 @@
 
         /* ---- 空の色：背景色は「表示中の瞬間」の純粋な関数 ----
            日の出・日の入りは単なる境目で、使う色は夜と昼の端点だけ。
-           遷移区間は前後2時間、smoothstep でなめらかにつなぐ */
-        var TRANS_MS = 2 * 3600000;
+           遷移区間は前後1時間、smoothstep でなめらかにつなぐ */
+        var TRANS_MS = 1 * 3600000;
         function smooth01(x) {
           x = x < 0 ? 0 : x > 1 ? 1 : x;
           return x * x * (3 - 2 * x);
@@ -557,17 +627,99 @@
         function rgbCss(c) { return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
         function rgbaCss(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
 
-        /* 各段は独立に、共有要素（センターライン・現在地ボタン・帯・
-           トースト）は両段の昼係数の平均に追随させる */
+        /* 相対輝度とコントラスト比（WCAG の定義）。現在地ボタンの
+           塗りにどちらの地の色を使うかの選択に使う */
+        function relLum(c) {
+          function ch(v) {
+            v /= 255;
+            return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+          }
+          return 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2]);
+        }
+        function contrastRatio(a, b) {
+          var la = relLum(a), lb = relLum(b);
+          return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+        }
+
+        /* 中間の低コントラスト帯を飛ばす：昼係数 0.3〜0.7 相当の色は
+           背景と文字の明るさが揃って読めなくなるため、表示色として
+           使わない。係数の前半（0〜0.5）は 0→0.3 の色範囲に、後半
+           （0.5〜1）は 0.7→1 の色範囲に圧縮して割り当て、前後を
+           詰めてつなぐ。遷移の時間幅（前後1時間）は変えず、圧縮する
+           のは色の割り当てだけ。端点（0＝夜、1＝昼）は従来と同一。
+           背景・文字・ライン・現在地ボタン・ハローの強さはすべて
+           この圧縮後の係数から導く（applySky が唯一の適用点） */
+        function colorFactor(f) {
+          return f < 0.5 ? f * 0.6 : 0.7 + (f - 0.5) * 0.6;
+        }
+
+        /* 文字色のカーブは背景より速くする：昼係数 0.28〜0.72 の範囲で
+           夜色→昼色への移行を完了させ、背景と明るさが揃って読めなくなる
+           区間自体を狭める。端点（0 と 1）では従来と完全に同じ色になる */
+        function textFactor(f) { return smooth01((f - 0.28) / 0.44); }
+
+        /* ハロー（ぼかし）：遷移区間でのみ効かせ、強さはコントラストが
+           最も低くなる遷移の中央（昼係数 0.5）で最大、夜・昼の両端では
+           0 になる。ハローの色は文字と反対のトーン：文字が明るい側に
+           いる間は明色、暗い側にいる間はその段の色相の暗色とし、昼係数に
+           連動して連続的に変える。切り替わりは中央の狭い範囲
+           （0.485〜0.515）で速く完了させ、途中で「淡い飽和色」を経由
+           させる：明色→暗色を一直線に補間すると中点で背景と同じ明るさの
+           灰色味になってハロー自体が消えるため、中点では色味を保ち、
+           暗色への移行は後半に寄せる。CSS 側で半径の違う3層の
+           text-shadow として重ね、文字の周囲に柔らかくにじませる */
+        var HALO_TOP = [[240, 236, 255], [200, 180, 255], [24, 14, 58]];
+        var HALO_BOTTOM = [[228, 250, 243], [170, 240, 220], [3, 46, 34]];
+        function path3(stops, p) {
+          return p < 0.5
+            ? mixc(stops[0], stops[1], p * 2)
+            : mixc(stops[1], stops[2], (p - 0.5) * 2);
+        }
+        function applyHalo(h, stops, f) {
+          var s = Math.sin(Math.PI * f); // 0→1→0 の山。両端で必ず 0
+          var p = smooth01((f - 0.485) / 0.03);
+          var c = path3(stops, p);
+          h.el.style.setProperty('--hs', s.toFixed(3));
+          h.el.style.setProperty('--h1', rgbaCss(c, 0.36 * s));
+          h.el.style.setProperty('--h2', rgbaCss(c, 0.25 * s));
+          h.el.style.setProperty('--h3', rgbaCss(c, 0.16 * s));
+        }
+
+        /* 各段は独立に、共有要素（センターライン・帯・トースト）は
+           両段の昼係数の平均に追随させる。現在地ボタンの塗りだけは
+           平均を使わず、上下どちらかの地の色そのものにする */
         function applySky() {
-          var fT = dayFactor(halfTop), fB = dayFactor(halfBottom);
+          var fT = colorFactor(dayFactor(halfTop)), fB = colorFactor(dayFactor(halfBottom));
           var fM = (fT + fB) / 2;
-          halfTop.el.style.color = rgbCss(mixc(SKY_NIGHT.top, SKY_DAY.top, fT));
-          halfBottom.el.style.color = rgbCss(mixc(SKY_NIGHT.bottom, SKY_DAY.bottom, fB));
+          var tfT = textFactor(fT), tfB = textFactor(fB);
+          halfTop.el.style.color = rgbCss(mixc(SKY_NIGHT.top, SKY_DAY.top, tfT));
+          halfBottom.el.style.color = rgbCss(mixc(SKY_NIGHT.bottom, SKY_DAY.bottom, tfB));
+          applyHalo(halfTop, HALO_TOP, fT);
+          applyHalo(halfBottom, HALO_BOTTOM, fB);
           var line = mixc(SKY_NIGHT.line, SKY_DAY.line, fM);
-          stage.style.setProperty('--bg-top', rgbCss(bgAt(fT)));
-          stage.style.setProperty('--bg-bottom', rgbCss(bgAt(fB)));
-          stage.style.setProperty('--bg-mid', rgbCss(bgAt(fM)));
+          var bgT = bgAt(fT), bgB = bgAt(fB);
+          /* 円の塗りは上下どちらかの地の色そのものにする。平均の
+             ような第三の色は作らない。矢印はセンターラインと全く
+             同じ rgba(line, 0.6) で描くため、塗りの上での実効色は
+             0.6*line + 0.4*塗り になり、その地の上を通るラインの
+             実効色と一致する。その実効色と塗りのコントラスト比が
+             大きい方の地を塗りに選び、同等なら上段の地にする。
+             枠も矢印と同じ rgba(line, 0.6) で、円・矢印・横線が
+             同じ色で揃う */
+          function arrowEff(F) {
+            return [
+              0.6 * line[0] + 0.4 * F[0],
+              0.6 * line[1] + 0.4 * F[1],
+              0.6 * line[2] + 0.4 * F[2]
+            ];
+          }
+          var btnFill = contrastRatio(arrowEff(bgT), bgT) >= contrastRatio(arrowEff(bgB), bgB)
+            ? bgT : bgB;
+          stage.style.setProperty('--bg-top', rgbCss(bgT));
+          stage.style.setProperty('--bg-bottom', rgbCss(bgB));
+          stage.style.setProperty('--bg-mid', rgbCss(btnFill));
+          stage.style.setProperty('--btn-ink', rgbaCss(line, 0.6));
+          stage.style.setProperty('--btn-ring', rgbaCss(line, 0.6));
           stage.style.setProperty('--line', rgbCss(line));
           stage.style.setProperty('--line-60', rgbaCss(line, 0.6));
           stage.style.setProperty('--band-bg', rgbCss(mixc([38, 38, 30], [234, 231, 219], fM)));
@@ -626,6 +778,65 @@
           }
         }
 
+        /* ---- グリフ（インク）基準の行間調整 ----
+           line-height:1 の行ボックス内でのグリフの縦位置はフォントの
+           メトリクスで決まり、ボックスの縁とインクの縁は一致しない。
+           特に大きな時刻フォントでは、ボックス基準で計算した
+           マージンでもインク同士が重なってしまう。そこで各要素の
+           インク領域を Canvas の TextMetrics で実測する：
+           actualBoundingBox はベースラインからインクが上下へ
+           広がる量、fontBoundingBox は行ボックス内でのベースライン
+           位置を与える。両者から「ボックスの縁→インクの縁」の
+           オフセット（上・下）を出し、日付のマージンを
+           「インク同士の間隔」が目標値になるよう px で上書きする。
+           目標値は鏡像ペアで共通なので、中央線を跨いだ鏡像位置に
+           グリフ同士が揃い、各境界に数pxの正の余白が残る。
+           メトリクスが取れない環境では何もせず、CSS の線対称
+           マージン（-0.3 / -0.3）がそのまま効く */
+        /* GAP_TIME は旧値 1.0 から 4.6 単位広げてある。内容は各段の
+           中央に置かれるため、時刻↔日付の間隔を広げた分、日付＋
+           タイムゾーンのブロックがセンターライン側へその半分
+           （約2.3単位＝日付行の高さ7単位の約1/3、480px表示で
+           約11px）寄る。ハローが最大でも時刻と日付のグリフが
+           接しないよう、広げた分の大半は時刻側の余白として残す。
+           タイムゾーン側は、グリフとセンターライン（現在地ボタン
+           を含む）の間に最低でも 2px 程度が残る範囲に収めてある */
+        var GAP_TIME = 5.6;  // 時刻↔日付のインク間隔（単位＝min(cqw,cqh)。480px表示で約26.9px）
+        var GAP_TZ = 0.8;    // 日付↔タイムゾーンのインク間隔（同上。約3.8px）
+        var inkCtx = null;
+        function inkInsets(el) {
+          var cs = getComputedStyle(el);
+          if (!inkCtx) {
+            inkCtx = document.createElement('canvas').getContext('2d');
+            if (!inkCtx) return null;
+          }
+          inkCtx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+          var m = inkCtx.measureText(el.textContent || '');
+          if (typeof m.actualBoundingBoxAscent !== 'number' ||
+              typeof m.fontBoundingBoxAscent !== 'number') return null;
+          var lh = parseFloat(cs.lineHeight);
+          var fa = m.fontBoundingBoxAscent, fd = m.fontBoundingBoxDescent;
+          var hl = (lh - fa - fd) / 2; // ハーフレディング（フォントの em 枠が行ボックスからはみ出す場合は負）
+          return {
+            top: hl + fa - m.actualBoundingBoxAscent,      // ボックス上端→インク上端
+            bottom: hl + fd - m.actualBoundingBoxDescent   // インク下端→ボックス下端
+          };
+        }
+        function layoutInkGaps() {
+          var unit = Math.min(stage.clientWidth, stage.clientHeight) / 100;
+          if (!(unit > 0)) return;
+          var tT = inkInsets(halfTop.timeEl), dT = inkInsets(halfTop.dateEl), zT = inkInsets(halfTop.tzEl);
+          var tB = inkInsets(halfBottom.timeEl), dB = inkInsets(halfBottom.dateEl), zB = inkInsets(halfBottom.tzEl);
+          if (!tT || !dT || !zT || !tB || !dB || !zB) return;
+          var gT = GAP_TIME * unit, gZ = GAP_TZ * unit;
+          // 上段：日付の margin-top が時刻↔日付、margin-bottom が日付↔TZ のインク間隔を決める
+          halfTop.dateEl.style.marginTop = (gT - tT.bottom - dT.top).toFixed(1) + 'px';
+          halfTop.dateEl.style.marginBottom = (gZ - dT.bottom - zT.top).toFixed(1) + 'px';
+          // 下段（鏡像）：margin-top が TZ↔日付、margin-bottom が日付↔時刻
+          halfBottom.dateEl.style.marginTop = (gZ - zB.bottom - dB.top).toFixed(1) + 'px';
+          halfBottom.dateEl.style.marginBottom = (gT - dB.bottom - tB.top).toFixed(1) + 'px';
+        }
+
         /* メイン画面のTZ表示：同じUTCオフセットのゾーンを略称ごとの
            グループに分け、「略称 (都市, 都市)」をカンマで並べる。
            自分のグループを先頭に、他は経度順。
@@ -668,7 +879,7 @@
           h.el.setAttribute('aria-valuetext', h.copyText);
           if (sel && sel.half === h) renderBand();
         }
-        function render() { renderHalf(halfTop); renderHalf(halfBottom); applySky(); }
+        function render() { renderHalf(halfTop); renderHalf(halfBottom); applySky(); layoutInkGaps(); }
 
         function setInstant(ms) {
           var next = Math.round(ms / STEP_MS) * STEP_MS;
@@ -1112,6 +1323,14 @@
           }
           render();
         });
+
+        /* サイズ変更・フォント読み込み完了でもインク間隔を測り直す
+           （マージンは px で上書きしているため、単位サイズが変わる
+           リサイズでは再計算が要る） */
+        window.addEventListener('resize', layoutInkGaps);
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(layoutInkGaps);
+        }
 
         render();
       })();
