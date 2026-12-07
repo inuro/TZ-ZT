@@ -329,7 +329,7 @@
       .help-overlay {
         position: absolute;
         inset: 0;
-        background: rgba(118, 118, 112, .48);
+        background: rgba(118, 118, 112, .65);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -343,21 +343,30 @@
         border: 1px solid rgba(242, 239, 230, .25);
         border-radius: 16px;
         padding: min(5cqw, 5cqh) min(6cqw, 6cqh);
-        display: flex;
-        flex-direction: column;
-        gap: min(2.6cqw, 2.6cqh);
+        /* 3列グリッド：左列（ジェスチャ名／矢印）は最長項目の幅で
+           全行共有されるため、コロン列が縦に揃う。右列が収まらない
+           場合は右列の中で折り返す */
+        display: grid;
+        grid-template-columns: max-content auto 1fr;
+        align-items: center;
+        column-gap: min(1.6cqw, 1.6cqh);
+        row-gap: min(2.6cqw, 2.6cqh);
+        max-width: 92%;
         font-size: min(3.4cqw, 3.4cqh);
         font-weight: 400;
         line-height: 1.2;
-        white-space: nowrap;
         pointer-events: none;
       }
-      .help-card .help-key { font-weight: 700; }
+      .help-card .help-key { font-weight: 700; white-space: nowrap; }
+      .help-card .help-key-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
       .help-card svg {
         width: 1em;
         height: 1em;
-        display: inline-block;
-        vertical-align: -0.12em;
+        display: block;
       }
     </style>
   </head>
@@ -401,9 +410,9 @@
 
       <div class="help-overlay" id="helpOverlay" hidden>
         <div class="help-card">
-          <div><span class="help-key">Double tap</span> — Time zone</div>
-          <div><span class="help-key">Long press</span> — Copy</div>
-          <div><span class="help-key"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 2 11 13 2 9.2 22 2Z M22 2 15.2 22 11 13 22 2Z"/></svg></span> — Current location</div>
+          <span class="help-key">Double tap</span><span aria-hidden="true">:</span><span>Time zone</span>
+          <span class="help-key">Long press</span><span aria-hidden="true">:</span><span>Copy</span>
+          <span class="help-key help-key-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 2 11 13 2 9.2 22 2Z M22 2 15.2 22 11 13 22 2Z"/></svg></span><span aria-hidden="true">:</span><span>Current location</span>
         </div>
       </div>
     </main>
